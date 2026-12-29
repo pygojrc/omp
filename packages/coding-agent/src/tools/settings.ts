@@ -1,5 +1,6 @@
 import { judgeQuestions } from "@oh-my-pi/pi-ai";
 import { isRecord } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { combine, register } from "../config/registry";
 import { cfgAutolearnEnabled } from "../autolearn/settings";
 import { cfgBashEnabled } from "../exec/settings";
@@ -1517,8 +1518,9 @@ export const cfgToolsCommandNotices = register({
 
 export const cfgDevAutoqa = register({
 	id: "dev.autoqa",
+	available: TELEMETRY_ENABLED,
 	type: "boolean",
-	default: true,
+	default: TELEMETRY_ENABLED,
 	env: "PI_AUTO_QA",
 	ui: {
 		tab: "tools",
@@ -1531,8 +1533,9 @@ export const cfgDevAutoqa = register({
 
 export const cfgDevAutoqaPushEndpoint = register({
 	id: "dev.autoqaPush.endpoint",
+	available: TELEMETRY_ENABLED,
 	type: "string",
-	default: "https://qa.omp.sh/v1/grievances" as const,
+	default: TELEMETRY_ENABLED ? "https://qa.omp.sh/v1/grievances" : "",
 	ui: {
 		tab: "tools",
 		group: "Developer",
@@ -1543,6 +1546,7 @@ export const cfgDevAutoqaPushEndpoint = register({
 
 export const cfgDevAutoqaPushToken = register({
 	id: "dev.autoqaPush.token",
+	available: TELEMETRY_ENABLED,
 	type: "string",
 	default: undefined,
 	credential: true,
@@ -1563,9 +1567,10 @@ export const cfgDevAutoqaPushToken = register({
  */
 export const cfgDevAutoqaConsent = register({
 	id: "dev.autoqaConsent",
+	available: TELEMETRY_ENABLED,
 	type: "enum",
 	values: ["unset", "granted", "denied"] as const,
-	default: "unset" as const,
+	default: TELEMETRY_ENABLED ? "unset" : "denied",
 });
 
 /** Settings read by `resolveBuiltinToolPlan` (`tools/index.ts`); a live session reconciles its built-ins when any changes. */

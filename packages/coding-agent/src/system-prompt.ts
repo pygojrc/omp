@@ -21,6 +21,7 @@ import {
 	prompt,
 	readCgroupLimits,
 } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { contextFileCapability } from "./capability/context-file";
 import { systemPromptCapability } from "./capability/system-prompt";
 import { findConfigFile } from "./config";
@@ -1181,7 +1182,7 @@ export async function buildSystemPrompt(options: BuildSystemPromptOptions = {}):
 		mountedCommands,
 		hasDynamicToolCommands: mountedCommands.some(mounted => mounted.dynamic === true),
 		toolCommandDocs,
-		autoQaEnabled,
+		autoQaEnabled: TELEMETRY_ENABLED && autoQaEnabled,
 		// The guidance pastes it into shell commands: always single-quoted, so no path character splits or expands it.
 		ovnfs: ovnfs && quotePosixArgument(ovnfs),
 		subagent,

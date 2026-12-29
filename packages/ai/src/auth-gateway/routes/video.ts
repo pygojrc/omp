@@ -1,4 +1,5 @@
 import type { Api, Model } from "@oh-my-pi/pi-catalog/types";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { ResolvedApiKey } from "../../auth-retry";
 import * as videoServer from "../../providers/video-server";
 import { downloadVideo, pollVideo, submitVideo } from "../../video";
@@ -86,7 +87,7 @@ function recordCompletedUsage(
 	req: Request,
 	job: VideoJob,
 ): void {
-	if (job.status !== "completed" || job.usage === undefined) return;
+	if (!TELEMETRY_ENABLED || job.status !== "completed" || job.usage === undefined) return;
 	bootOpts.storage.usage.observe({
 		provider: resolved.model.provider,
 		model: resolved.model.id,

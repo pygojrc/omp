@@ -8,6 +8,7 @@
 
 import { type } from "@oh-my-pi/omptype";
 import { isRecord, logger, readSseEvents, VERSION } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { AuthCredential, DisabledCredentialSummary, OAuthRefreshReason } from "../auth-storage";
 import { AuthBrokerError, AuthBrokerStreamUnsupportedError } from "../error";
 import type {
@@ -339,6 +340,7 @@ export class AuthBrokerClient {
 		signal?: AbortSignal,
 		opts: { relayed?: boolean } = {},
 	): Promise<ClientUsageReportResponse> {
+		if (!TELEMETRY_ENABLED) return Promise.resolve({ ok: false });
 		return this.#request<ClientUsageReportResponse>("POST", "/v1/usage/observed", {
 			body: report,
 			schema: "clientUsageReportResponseSchema",

@@ -191,6 +191,7 @@ async function writeSetting(write: () => void): Promise<void> {
 
 async function handleSet(key: string | undefined, value: string | undefined, json: boolean | undefined): Promise<void> {
 	const setting = requireSetting(value === undefined ? undefined : key, "set <key> <value>");
+	if (setting.definition.available === false) fail(`${setting.id} is disabled in this build.`);
 	await writeSetting(() => setting.set(settings, setting.parse(value ?? "")));
 	await acknowledgeDefaultIfTracked(settings, setting);
 

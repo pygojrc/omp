@@ -340,7 +340,7 @@ interface GatewayTurnWire {
 interface GatewayTurn {
 	bootOpts: AuthGatewayRouteOptions;
 	model: Model<Api>;
-	client: ClientUsageIdentity;
+	client: ClientUsageIdentity | undefined;
 	context: Context;
 	streamOpts: SimpleStreamOptions;
 	stream: boolean;

@@ -13,6 +13,7 @@
 import { type Type, type } from "@oh-my-pi/omptype";
 import { authPolicyFor } from "@oh-my-pi/pi-catalog/compat/auth";
 import { logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { AuthCredentialSnapshotEntry, AuthStorage, StoredCredentialBlock } from "../auth-storage";
 import { parseBind } from "../utils/parse-bind";
 import { resolvePeer } from "../utils/resolve-peer";
@@ -923,6 +924,7 @@ export function startAuthBroker(opts: AuthBrokerServerOptions): AuthBrokerServer
 					return json(200, { generatedAt: Date.now(), entries });
 				}
 				if (req.method === "POST" && pathname === "/v1/usage/observed") {
+					if (!TELEMETRY_ENABLED) return json(501, { error: "Client usage reporting disabled" });
 					const parsed = await parseBody(req, clientUsageReportRequestSchema);
 					if (!parsed.ok) return parsed.response;
 					// Arktype's inferred union collides the `entries` field with

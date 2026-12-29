@@ -13,7 +13,7 @@ export default class Grievances extends Command {
 		// arg keeps the historical `omp grievances` invocation working unchanged
 		// while reusing the same command surface for the clean/push verbs.
 		action: Args.string({
-			description: "list (default), clean, or push",
+			description: "list (default) or clean. Push is disabled in this build.",
 			required: false,
 			options: ["list", "clean", "push"],
 			default: "list",
@@ -34,7 +34,6 @@ export default class Grievances extends Command {
 		"omp grievances clean --id 209",
 		"omp grievances clean --tool find",
 		"omp grievances clean --all",
-		"omp grievances push",
 	];
 
 	async run(): Promise<void> {

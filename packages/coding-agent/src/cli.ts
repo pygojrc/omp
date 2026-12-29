@@ -39,6 +39,7 @@ import {
 	SHELL_PROCESS_SELECTOR,
 } from "@oh-my-pi/pi-utils/worker-host";
 import { installSqliteLockShim } from "@oh-my-pi/pi-natives/sqlite-locks";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { commands, resolveCliArgv } from "./cli-commands";
 import type * as LaunchArgs from "./cli/args";
 import { isNativeShell, runNativeShell } from "./cli/native-shell";
@@ -97,6 +98,8 @@ if (process.platform !== "win32") {
 // CLI builds are unaffected. A compiled binary's entry module is by definition
 // the process entry, so the define-folded PI_COMPILED marker stands in.
 const isProcessEntry = import.meta.main || process.env.PI_COMPILED === "true";
+// Opt out of Bun runtime reporting before spawning any child or restarting.
+if (isProcessEntry && !TELEMETRY_ENABLED) process.env.DO_NOT_TRACK = "1";
 const supervised = isProcessEntry && Bun.isMainThread && attachRestartSupervisor();
 
 /**

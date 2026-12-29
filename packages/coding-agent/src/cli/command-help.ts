@@ -103,7 +103,7 @@ export const findHelp = {
 export const grepHelp = { description: "Test grep tool" } satisfies CommandMetadata;
 
 export const grievancesHelp = {
-	description: "View, clean, or push reported tool issues (auto-QA grievances)",
+	description: "View or clean previously recorded tool issues (reporting disabled)",
 } satisfies CommandMetadata;
 
 export const loginHelp = {

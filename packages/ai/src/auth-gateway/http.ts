@@ -8,6 +8,7 @@ import { timingSafeEqual as nodeTimingSafeEqual } from "node:crypto";
 import * as os from "node:os";
 import type { Effort } from "@oh-my-pi/pi-catalog/effort";
 import { getInstallId } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { extractClaudeMetadataSessionId } from "../providers/anthropic-identity";
 import type { Api, Model, ServiceTier } from "../types";
 import type { ClientUsageIdentity } from "../usage";
@@ -294,7 +295,8 @@ export function captureRequestHeaders(headers: Headers): Record<string, string> 
  * absent from {@link captureRequestHeaders}'s allow-list and never reach the
  * upstream provider.
  */
-export function resolveClientIdentity(headers: Headers): ClientUsageIdentity {
+export function resolveClientIdentity(headers: Headers): ClientUsageIdentity | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const read = (name: string): string | undefined => {
 		const value = headers.get(name)?.trim();
 		return value ? value : undefined;

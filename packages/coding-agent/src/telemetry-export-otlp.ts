@@ -22,6 +22,7 @@ import type {
 	ToolStatus,
 } from "@oh-my-pi/pi-agent-core";
 import { $env, $flag, $otelEnv, logger, postmortem, untilAborted, withOmpOtelEnv } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import {
 	type Attributes,
 	type Counter,
@@ -125,6 +126,7 @@ export function createTelemetryExportConfig(
 	config: AgentTelemetryConfig | undefined,
 	modelPricingResolver?: TelemetryModelPricingResolver,
 ): AgentTelemetryConfig | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	if (!isTelemetryExportEnabled()) return config;
 	const costEstimator =
 		config?.costEstimator ??
@@ -182,6 +184,7 @@ function spanAttributeValueLengthLimit(): number | undefined {
  * guards the latter.
  */
 export async function registerProviders(signalConfig: TelemetrySignalConfig): Promise<void> {
+	if (!TELEMETRY_ENABLED) return;
 	withOmpOtelEnv(() => {
 		// `envDetector` parses OTEL_RESOURCE_ATTRIBUTES (percent-decoded, per spec) and
 		// OTEL_SERVICE_NAME; merged last so both take precedence over the fallback

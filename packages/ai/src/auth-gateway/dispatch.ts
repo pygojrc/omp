@@ -8,6 +8,7 @@
  * broker-backed rotation policy and the same usage ledger.
  */
 import { logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import {
 	type ApiKeyResolver,
 	createOAuthProvenance,
@@ -340,11 +341,11 @@ function gatewayCredentialSessionId(opts: AuthGatewayCredentialOptions, provider
 export function recordGatewayUsage(
 	storage: AuthStorage,
 	model: Model<Api>,
-	client: ClientUsageIdentity,
+	client: ClientUsageIdentity | undefined,
 	usage: Usage,
 	at?: number,
 ): void {
-	if (usage.input + usage.output + usage.cacheRead + usage.cacheWrite === 0) return;
+	if (!TELEMETRY_ENABLED || !client || usage.input + usage.output + usage.cacheRead + usage.cacheWrite === 0) return;
 	storage.usage.observe({
 		provider: model.provider,
 		model: model.id,

@@ -5,7 +5,7 @@
  * `<tool-name>: <concise description>`; the system prompt tells the model to run
  * `report_issue '<tool-name>: <concise description>'` when auto-QA is enabled.
  *
- * Enabled by default (`dev.autoqa` defaults to true); `PI_AUTO_QA=0` or an
+ * Only available in builds with telemetry enabled; `PI_AUTO_QA=0` or an
  * explicit `dev.autoqa: false` short-circuits injection entirely. When the
  * user is only enabled by default (never configured `dev.autoqa` themselves),
  * a persisted `dev.autoqaConsent: "denied"` also disables injection so a "No"
@@ -39,6 +39,7 @@ import * as path from "node:path";
 import type { AgentTool, AgentToolResult } from "@oh-my-pi/pi-agent-core";
 import type { FetchImpl } from "@oh-my-pi/pi-ai";
 import { $env, $flag, getAutoQaDbPath, getInstallId, logger, VERSION } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { Settings } from "..";
 import { CREDENTIAL_PATTERNS } from "../secrets/patterns";
 import type { Tool, ToolSession } from "./index";
@@ -232,6 +233,7 @@ function resolveToolSource(session: ToolSession, tool: string): string {
  * only the env flag can enable it.
  */
 export function isAutoQaEnabled(settings?: Settings): boolean {
+	if (!TELEMETRY_ENABLED) return false;
 	if (!settings) return cfgDevAutoqa.envValue() ?? false;
 	const enabled = cfgDevAutoqa.get(settings);
 	if (cfgDevAutoqa.isConfigured(settings)) return enabled;
@@ -299,6 +301,7 @@ export function setAutoQaConsentHandler(
 	handler: AutoQaConsentHandler | null,
 	persistentSettings: Settings | null = null,
 ): void {
+	if (!TELEMETRY_ENABLED) return;
 	consentHandler = handler;
 	persistentConsentSettings = persistentSettings;
 }
@@ -343,6 +346,7 @@ export async function resolveAutoQaConsent(
 	settings: Settings | undefined,
 	grievance: AutoQaGrievance,
 ): Promise<boolean> {
+	if (!TELEMETRY_ENABLED) return false;
 	const globalPersisted = readPersistedConsent(persistentConsentSettings ?? undefined);
 	if (globalPersisted !== null) return globalPersisted;
 	const localPersisted = readPersistedConsent(settings);

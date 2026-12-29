@@ -236,7 +236,7 @@ const unsubscribe = session.subscribe(event => {
 - `advisor_cost_changed` / `advisor_yielded`
 - `advisor_catchup_start` / `advisor_catchup_end` (the run is parked at a turn boundary until the named `advisors` catch up on review)
 
-`agent_end` includes `messages` and optional telemetry fields. It fires exactly
+`agent_end` includes `messages` and omits telemetry in this build. It fires exactly
 once per run, when the run is over: nothing is streaming, no continuation is
 scheduled, and no background job, child agent or queued message can resume it.
 A model loop that stops while the run goes on emits `agent_pause` instead
@@ -389,8 +389,8 @@ Use these when you want partial control without recreating internal discovery lo
 - `interactivePrompts` defaults to `hasUI`. A non-TUI host that can answer
   synchronous prompts can set it to `true` to enable `ask` without enabling
   UI-only startup behavior such as LSP warmup.
-- `telemetry: {}` enables agent-loop OpenTelemetry spans. Without a registered
-  host OpenTelemetry SDK, the API uses a no-op tracer.
+- `telemetry` is accepted for compatibility. This build disables agent-loop
+  spans and telemetry callbacks even with a host OpenTelemetry SDK.
 - `additionalDirectories` adds absolute or cwd-relative workspace roots.
 - `providerSessionId` can reuse provider-side session identity while session
   persistence stays isolated; `providerPromptCacheKey` sets a separate cache key.

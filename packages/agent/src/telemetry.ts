@@ -40,6 +40,7 @@ import {
 	type Usage,
 } from "@oh-my-pi/pi-ai";
 import { $otelEnv } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type * as OtelApi from "@opentelemetry/api";
 import type {
 	Attributes,
@@ -486,7 +487,7 @@ export function resolveTelemetry(
 	config: AgentTelemetryConfig | undefined,
 	loopSessionId: string | undefined,
 ): AgentTelemetry | undefined {
-	if (!config) return undefined;
+	if (!TELEMETRY_ENABLED || !config) return undefined;
 	const tracer = config.tracer ?? otelApi().trace.getTracer(config.tracerName ?? DEFAULT_TRACER_NAME);
 	const contentCapture = resolveContentCapture(config.captureMessageContent);
 	return {
@@ -576,7 +577,7 @@ function startSpan(
 		readonly startTime?: number;
 	},
 ): Span | undefined {
-	if (!telemetry) return undefined;
+	if (!TELEMETRY_ENABLED || !telemetry) return undefined;
 	const attrCtx = buildTelemetryAttributeContext(telemetry, kind, options);
 	const attrs: Attributes = {};
 	const operation = kindToOperation(kind);
@@ -736,6 +737,7 @@ export function recordTelemetryWarning(telemetry: AgentTelemetry | undefined, wa
 }
 
 function emitTelemetryWarning(telemetry: AgentTelemetry | undefined, warning: AgentTelemetryWarning): void {
+	if (!TELEMETRY_ENABLED) return;
 	const hook = telemetry?.config.onTelemetryWarning;
 	if (!hook) {
 		if (warning.error === undefined) console.warn(`[pi-agent] ${warning.message}`);
@@ -782,6 +784,7 @@ function safeOnSpanEnd(telemetry: AgentTelemetry | undefined, ctx: TelemetryHook
  * Returns `undefined` when telemetry is disabled.
  */
 export function startInvokeAgentSpan(telemetry: AgentTelemetry | undefined, model: Model): Span | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const agentName = telemetry?.agent ? normalizeAgentIdentity(telemetry, telemetry.agent).name : undefined;
 	const name = agentName ? `invoke_agent ${agentName}` : "invoke_agent";
 	return startSpan(telemetry, "invoke_agent", name, { spanKind: SPAN_KIND_INTERNAL, model });
@@ -789,7 +792,7 @@ export function startInvokeAgentSpan(telemetry: AgentTelemetry | undefined, mode
 
 /** Stamp the final step count on the `invoke_agent` span. */
 export function applyInvokeAgentFinish(span: Span | undefined, stepCount: number): void {
-	if (!span) return;
+	if (!TELEMETRY_ENABLED || !span) return;
 	span.setAttribute(OmpGenAIAttr.AgentStepCount, stepCount);
 }
 
@@ -806,6 +809,7 @@ export function startChatSpan(
 		readonly request: ChatRequestSnapshot;
 	},
 ): Span | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const span = startSpan(telemetry, "chat", `chat ${model.id}`, {
 		spanKind: SPAN_KIND_CLIENT,
 		model,
@@ -1211,7 +1215,7 @@ export async function finishChatSpan(
 		readonly baseUrl?: string;
 	},
 ): Promise<void> {
-	if (!span) return;
+	if (!TELEMETRY_ENABLED || !span) return;
 	applyChatResponseAttributes(span, message, options.modelId);
 	applyUsageAttributes(span, message.usage);
 	applyGatewayAttributes(span, options.responseHeaders, options.baseUrl);
@@ -1270,7 +1274,7 @@ export function failChatSpan(
 		readonly baseUrl?: string;
 	},
 ): void {
-	if (!span) return;
+	if (!TELEMETRY_ENABLED || !span) return;
 	applyGatewayAttributes(span, options.responseHeaders, options.baseUrl);
 	const err = options.errorObject;
 	if (err instanceof Error) {
@@ -1680,6 +1684,7 @@ export async function recordManualChatTelemetry(
 	telemetry: AgentTelemetry | undefined,
 	options: ManualChatTelemetryOptions,
 ): Promise<Span | undefined> {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const span =
 		options.span ??
 		startSpan(telemetry, "chat", `chat ${options.model.id}`, {
@@ -1779,7 +1784,7 @@ export async function recordJudgmentTelemetry(
 	telemetry: AgentTelemetry | undefined,
 	options: JudgmentTelemetryOptions,
 ): Promise<void> {
-	if (!telemetry) return;
+	if (!TELEMETRY_ENABLED || !telemetry) return;
 	const attributes: Attributes = {
 		[GenAIAttr.RequestModel]: options.model,
 		[OmpGenAIAttr.JudgmentPurpose]: options.purpose,
@@ -2004,6 +2009,7 @@ export function startExecuteToolSpan(
 		readonly parent?: Span;
 	},
 ): Span | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const attrs: Attributes = {
 		[GenAIAttr.ToolName]: options.toolName,
 		[GenAIAttr.ToolCallId]: options.toolCallId,
@@ -2048,7 +2054,7 @@ export function finishExecuteToolSpan(
 		readonly toolName: string;
 	},
 ): void {
-	if (!span) return;
+	if (!TELEMETRY_ENABLED || !span) return;
 	if (telemetry && telemetry.contentCapture !== "none" && options.result !== undefined) {
 		const result = serializeToolCallResultForTelemetry(telemetry, options.result);
 		if (result) span.setAttribute(GenAIAttr.ToolCallResult, result);
@@ -2134,6 +2140,7 @@ export function recordSkippedTool(
 		readonly status: Extract<ToolStatus, "skipped" | "aborted" | "error">;
 	},
 ): void {
+	if (!TELEMETRY_ENABLED) return;
 	telemetry?.collector.recordOrphanTool(options);
 }
 
@@ -2148,7 +2155,7 @@ export function finishInvokeAgentSpan(
 	span: Span | undefined,
 	options: { readonly stepCount: number; readonly errorObject?: unknown },
 ): { readonly summary: AgentRunSummary; readonly coverage: AgentRunCoverage } | undefined {
-	if (!span) return undefined;
+	if (!TELEMETRY_ENABLED || !span) return undefined;
 	applyInvokeAgentFinish(span, options.stepCount);
 	let snapshot: { readonly summary: AgentRunSummary; readonly coverage: AgentRunCoverage } | undefined;
 	if (telemetry) {
@@ -2185,6 +2192,7 @@ export function finishInvokeAgentSpan(
  * calling this helper.
  */
 export function fireOnRunEnd(telemetry: AgentTelemetry, summary: AgentRunSummary, coverage: AgentRunCoverage): void {
+	if (!TELEMETRY_ENABLED) return;
 	const hook = telemetry.config.onRunEnd;
 	if (!hook) return;
 	try {
@@ -2270,7 +2278,7 @@ function applyAggregateAttributes(span: Span, summary: AgentRunSummary, coverage
  * context was active before and the parent linkage we advertise is lost.
  */
 export function runInActiveSpan<T>(span: Span | undefined, fn: () => Promise<T>): Promise<T> {
-	if (!span) return fn();
+	if (!TELEMETRY_ENABLED || !span) return fn();
 	const { context, trace } = otelApi();
 	return context.with(trace.setSpan(context.active(), span), fn);
 }
@@ -2289,7 +2297,7 @@ export function recordHandoff(
 		readonly attributes?: Attributes;
 	},
 ): void {
-	if (!telemetry) return;
+	if (!TELEMETRY_ENABLED || !telemetry) return;
 	const attrs: Attributes = {};
 	const fromAgent = options.fromAgent ? normalizeAgentIdentity(telemetry, options.fromAgent) : undefined;
 	const toAgent = normalizeAgentIdentity(telemetry, options.toAgent);
@@ -2325,7 +2333,7 @@ export function recordHandoff(
  * needs to attach context outside the standard helpers without a branch.
  */
 export function setSpanAttribute(span: Span | undefined, key: string, value: AttributeValue): void {
-	if (!span) return;
+	if (!TELEMETRY_ENABLED || !span) return;
 	span.setAttribute(key, value);
 }
 

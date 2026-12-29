@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { type Context, type ImageContent, type Model, messageImageBlocks } from "@oh-my-pi/pi-ai/types";
 import { errorMessage, getBlobsDir, logger } from "@oh-my-pi/pi-utils";
 import * as snapcompact from "@oh-my-pi/snapcompact";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { Settings } from "../config/settings";
 import type { SentImages } from "../session/sent-images";
 import { daemonClient } from "../daemon/client";
@@ -1056,7 +1057,9 @@ export function createImageUrlServiceFromSettings(
 		logger.warn("blob-broker: no configured image backend is available; images stay inline");
 		return undefined;
 	}
-	const savingsJournal = new BlobBrokerSavingsJournal(blobBrokerSavingsJournalPath(settings, projectDir));
+	const savingsJournal = TELEMETRY_ENABLED
+		? new BlobBrokerSavingsJournal(blobBrokerSavingsJournalPath(settings, projectDir))
+		: undefined;
 	const providerFiles =
 		providerFilePosition === undefined
 			? undefined

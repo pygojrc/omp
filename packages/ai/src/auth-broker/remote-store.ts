@@ -9,6 +9,7 @@
  */
 import * as os from "node:os";
 import { getAppName, getInstallId, logger, postmortem } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { credentialDataMatches } from "../auth/sqlite-credential-store";
 import type { AuthCredentialStore } from "../auth/store";
 import {
@@ -1692,7 +1693,7 @@ export class RemoteAuthCredentialStore implements AuthCredentialStore {
 	 * each request to the originating install/app instead of the gateway host.
 	 */
 	recordObservedUsage(entries: ObservedUsageEntry[], client?: ClientUsageIdentity): void {
-		if (this.#closed || this.#observedUsageUnsupported) return;
+		if (!TELEMETRY_ENABLED || this.#closed || this.#observedUsageUnsupported) return;
 		const relayed = client !== undefined;
 		const identity = client ?? { installId: getInstallId(), hostname: os.hostname(), app: getAppName() };
 		for (const entry of entries) {

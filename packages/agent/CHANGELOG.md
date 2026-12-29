@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Disabled agent tracing and telemetry callbacks, including SDK opt-ins
+
 ## [19.8.16] - 2026-12-29
 
 ### Fixed

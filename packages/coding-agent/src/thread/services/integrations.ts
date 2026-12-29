@@ -27,6 +27,7 @@
  */
 import type { TSchema } from "@oh-my-pi/pi-ai";
 import { logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { CustomTool } from "../../extensibility/custom-tools/types";
 import { importExtensionModule } from "../../extensibility/extensions/loader";
 import type { ExtensionFactory, PreparedExtension } from "../../extensibility/extensions/types";
@@ -142,7 +143,8 @@ export function bridgeIntegrationOptions(options: ExecutorOptions): ExecutorOpti
 	const extensionRoots = options.extensionRoots;
 	if (extensionRoots) bridged.extensionRoots = rpcSync(() => extensionRoots());
 	if (options.customTools) bridged.customTools = options.customTools.map(tool => toWorkerCustomTool(tool));
-	if (options.parentTelemetry) bridged.parentTelemetry = toWorkerTelemetryConfig(options.parentTelemetry);
+	bridged.parentTelemetry =
+		TELEMETRY_ENABLED && options.parentTelemetry ? toWorkerTelemetryConfig(options.parentTelemetry) : undefined;
 	return bridged;
 }
 

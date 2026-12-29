@@ -13,6 +13,7 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -6553,7 +6554,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 				// Fold this turn's timing into per-model perf aggregates (drives the
 				// /models TPS/TTFT display). Errored turns measure nothing; aborted
 				// turns with reported usage are still valid throughput samples.
-				if (assistantMsg.stopReason !== "error" && assistantMsg.duration !== undefined) {
+				if (TELEMETRY_ENABLED && assistantMsg.stopReason !== "error" && assistantMsg.duration !== undefined) {
 					// Attribute the sample to the tier the provider reported serving, so a
 					// fast serving path's throughput does not blend into the standard
 					// average. Providers that report no tier record against the standard row.
@@ -6584,18 +6585,20 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 				await this.#recovery.onAssistantSettledSuccessfully(assistantMsg);
 				// Broker deployments: report this request's burn so the broker can
 				// attribute token usage per install. No-op with a local auth store.
-				this.#modelRegistry.authStorage.usage.observe({
-					provider: assistantMsg.provider,
-					model: assistantMsg.model,
-					at: assistantMsg.timestamp,
-					usage: {
-						input: assistantMsg.usage.input,
-						output: assistantMsg.usage.output,
-						cacheRead: assistantMsg.usage.cacheRead,
-						cacheWrite: assistantMsg.usage.cacheWrite,
-					},
-					costUsd: assistantMsg.usage.cost.total,
-				});
+				if (TELEMETRY_ENABLED) {
+					this.#modelRegistry.authStorage.usage.observe({
+						provider: assistantMsg.provider,
+						model: assistantMsg.model,
+						at: assistantMsg.timestamp,
+						usage: {
+							input: assistantMsg.usage.input,
+							output: assistantMsg.usage.output,
+							cacheRead: assistantMsg.usage.cacheRead,
+							cacheWrite: assistantMsg.usage.cacheWrite,
+						},
+						costUsd: assistantMsg.usage.cost.total,
+					});
+				}
 				// Persist which account served this turn so a resumed process can
 				// re-pin it and keep the provider's account-scoped prompt cache
 				// warm (broker-mode sticky routing is process-local).

@@ -6,6 +6,7 @@ import {
 	resolveCopilotTokenBilling,
 } from "@oh-my-pi/pi-catalog/wire/github-copilot";
 import { $pickenv, logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { getEnvApiKey } from "../env-api-key";
 import * as AIError from "../error";
 import type { OAuthCredentials } from "../registry/oauth/types";
@@ -635,7 +636,7 @@ export class UsageService implements UsageApi {
 					expiresAt: completedAt + Math.max(pollFloor, ttlMs * (1 - Math.random() * 0.25)),
 					refreshNotBefore: pollFloor > 0 ? completedAt + pollFloor : undefined,
 				});
-				this.#recordUsageHistory(request, report);
+				if (TELEMETRY_ENABLED) this.#recordUsageHistory(request, report);
 				return report;
 			}
 			// Failure: apply a short jittered cool-down so the credential doesn't
@@ -723,6 +724,7 @@ export class UsageService implements UsageApi {
 	 * the call is a no-op.
 	 */
 	observe(entry: ObservedUsageInput): void {
+		if (!TELEMETRY_ENABLED) return;
 		const record = this.#deps.store.recordObservedUsage;
 		if (!record) return;
 		try {
@@ -753,6 +755,7 @@ export class UsageService implements UsageApi {
 
 	/** Broker host: persist one client's observed-usage report (per-install token burn). */
 	recordClient(report: ClientUsageReport): boolean {
+		if (!TELEMETRY_ENABLED) return false;
 		const record = this.#deps.store.recordClientUsage;
 		if (!record) return false;
 		record.call(this.#deps.store, report);

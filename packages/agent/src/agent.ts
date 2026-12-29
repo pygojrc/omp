@@ -31,6 +31,7 @@ import { openAIResponsesReplaysNativeHistory } from "@oh-my-pi/pi-ai/providers/o
 import type { HarmonyAuditEvent } from "@oh-my-pi/pi-ai/utils/harmony-leak";
 import { getBundledModel } from "@oh-my-pi/pi-catalog/models";
 import { Laps, logger, prompt } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import {
 	AgentLoopError,
 	abortReasonText,
@@ -668,7 +669,7 @@ export class Agent {
 		this.afterToolCall = opts.afterToolCall;
 		this.transformAssistantMessage = opts.transformAssistantMessage;
 		this.transformAssistantMessagePreservesToolCalls = opts.transformAssistantMessagePreservesToolCalls;
-		this.#telemetry = opts.telemetry;
+		this.#telemetry = TELEMETRY_ENABLED ? opts.telemetry : undefined;
 		this.#transformProviderContext = opts.transformProviderContext;
 		this.#transformSideProviderContext = opts.transformSideProviderContext ?? opts.transformProviderContext;
 	}
@@ -943,7 +944,7 @@ export class Agent {
 	 * in-flight loops keep the configuration they started with.
 	 */
 	setTelemetry(telemetry: AgentLoopConfig["telemetry"] | undefined): void {
-		this.#telemetry = telemetry;
+		this.#telemetry = TELEMETRY_ENABLED ? telemetry : undefined;
 	}
 
 	/**

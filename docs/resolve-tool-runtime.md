@@ -1,11 +1,10 @@
 # Staged-action command runtime
 
-Pending previews and plan approval finalize through the special commands implemented in `packages/coding-agent/src/tools/resolve.ts`. `specialToolCommands(session)` returns the tools behind them: `resolve`, `reject`, `propose`, and `report_issue` when Auto-QA is enabled. Each has one required string field, so the command form is:
+Pending previews and plan approval finalize through the special commands implemented in `packages/coding-agent/src/tools/resolve.ts`. `specialToolCommands(session)` returns the tools behind them: `resolve`, `reject` and `propose`. This build disables Auto QA, so `report_issue` is never registered or advertised. Each has one required string field, so the command form is:
 
 - `resolve "<reason>"` — apply the pending staged preview
 - `reject "<reason>"` — discard the pending staged preview
 - `propose "<slug>"` — submit a plan for approval while plan mode is active; the slug matches `local://<slug>-plan.md`
-- `report_issue "<tool>: <concise description>"` — the Auto-QA report command, at the `write` tier
 
 A call runs one of these either directly (a top-level tool call, matched by its own name) or as a `bash` line whose leading word is the command: `toolCommandCallName(toolCall)` returns that word for a `bash` call, and `isPreviewResolutionToolCall`, `isProposeToolCall`, and `isReportIssueToolCall` apply the rule to a specific command. When the `bash` tool is active in a session they run as commands; otherwise the same Tool objects are registered as ordinary top-level tools, so the names work either way.
 
@@ -46,7 +45,7 @@ Ordinary print mode has no interactive review surface and ignores `plan.defaultO
 
 ## Command availability
 
-`bash` is the command transport, so the mount decision follows it. With `restrictToolNames` unset and `tools.commands` enabled, `createTools(...)` registers the special tools and presents them as commands while `bash` is enabled; when `bash` is off, `specialToolApplies(name, { tools, planModeEnabled })` keeps only those with something to act on top-level — `resolve`/`reject` need a deferrable tool, `propose` needs active plan mode, and `report_issue` always applies. `SPECIAL_TOOL_NAMES` is the set of these names.
+`bash` is the command transport, so the mount decision follows it. With `restrictToolNames` unset and `tools.commands` enabled, `createTools(...)` registers the special tools and presents them as commands while `bash` is enabled; when `bash` is off, `specialToolApplies(name, { tools, planModeEnabled })` keeps only those with something to act on top-level — `resolve`/`reject` need a deferrable tool and `propose` needs active plan mode. `SPECIAL_TOOL_NAMES` is the set of these names.
 
 ## Rendering
 

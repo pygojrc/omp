@@ -88,6 +88,8 @@ export type SettingEnv<T> =
 export type ProtocolHost = "rpc" | "acp";
 
 interface DefinitionBase {
+	/** Keep legacy configuration readable but ignore its values and hide controls when this build omits the feature. */
+	available?: boolean;
 	/** Dotted setting path as written in config files, e.g. `"lsp.diagnosticsOnWrite"`. */
 	id: string;
 	/**
@@ -562,7 +564,7 @@ export class Setting<T, Id extends string = string> extends Derived<T> {
 
 	/** Settings-panel metadata; `undefined` for config-file-only settings. */
 	get ui(): AnyUiMetadata | undefined {
-		return this.definition.ui as AnyUiMetadata | undefined;
+		return this.definition.available === false ? undefined : (this.definition.ui as AnyUiMetadata | undefined);
 	}
 
 	/** Whether the value is a credential (explicit marker or legacy `ui.secret`). */
@@ -572,7 +574,7 @@ export class Setting<T, Id extends string = string> extends Derived<T> {
 
 	/** Value supplied by the environment variable, or `undefined` when unset or unparseable. */
 	envValue(): T | undefined {
-		if (!this.envName || !this.#parseEnv) return undefined;
+		if (this.definition.available === false || !this.envName || !this.#parseEnv) return undefined;
 		const raw = Bun.env[this.envName];
 		if (raw === undefined) return undefined;
 		if (raw !== this.#envRaw) {
@@ -696,7 +698,7 @@ export class Setting<T, Id extends string = string> extends Derived<T> {
 	}
 
 	inputs(settings: Settings): readonly unknown[] {
-		return [settings.rawValue(this)];
+		return [this.definition.available === false ? undefined : settings.rawValue(this)];
 	}
 
 	compute(inputs: readonly unknown[], settings: Settings): T {

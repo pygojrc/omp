@@ -15,6 +15,7 @@
  */
 import type { AgentTelemetryConfig } from "@oh-my-pi/pi-agent-core";
 import { $otelEnv, logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 
 /** Whether the model registered under a provider id and requested model id has known pricing. */
 export type TelemetryModelPricingResolver = (providerId: string, modelId: string) => boolean;
@@ -65,6 +66,7 @@ export function createTelemetryExportConfig(
 	config: AgentTelemetryConfig | undefined,
 	modelPricingResolver?: TelemetryModelPricingResolver,
 ): AgentTelemetryConfig | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	return otlp ? otlp.createTelemetryExportConfig(config, modelPricingResolver) : config;
 }
 
@@ -79,7 +81,7 @@ export function createTelemetryExportConfig(
 export async function initTelemetryExport(exportEnabled: boolean): Promise<void> {
 	if (initPromise) return initPromise;
 
-	if (!exportEnabled || $otelEnv("OTEL_SDK_DISABLED")?.trim().toLowerCase() === "true") return;
+	if (!TELEMETRY_ENABLED || !exportEnabled || $otelEnv("OTEL_SDK_DISABLED")?.trim().toLowerCase() === "true") return;
 
 	const signalConfig = resolveSignalConfig();
 	if (!signalConfig.trace && !signalConfig.log && !signalConfig.metric) return;

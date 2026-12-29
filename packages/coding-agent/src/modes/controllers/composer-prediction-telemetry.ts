@@ -14,6 +14,7 @@
  * paints it. Every shown prediction later resolves exactly once, so
  * `resolved{accepted}` over `shown` is the acceptance rate.
  */
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type * as OtelApi from "@opentelemetry/api";
 import type { Attributes, Counter, Histogram, MeterProvider } from "@opentelemetry/api";
 
@@ -99,22 +100,20 @@ export function recordPredictionRequest(
 	model: string,
 	durationMs: number,
 	choices: number | undefined,
-	provider: MeterProvider = defaultMeterProvider(),
+	provider?: MeterProvider,
 ): void {
+	if (!TELEMETRY_ENABLED) return;
 	const attributes: Attributes = { [OUTCOME]: outcome, [MODEL]: model };
 	if (choices !== undefined) attributes[CHOICES] = choices;
-	const { requests, duration } = instruments(provider);
+	const { requests, duration } = instruments(provider ?? defaultMeterProvider());
 	requests.add(1, attributes);
 	duration.record(durationMs, attributes);
 }
 
 /** Count one offered prediction, with how many alternatives it carries, on its first painted frame. */
-export function recordPredictionShown(
-	model: string,
-	choices: number,
-	provider: MeterProvider = defaultMeterProvider(),
-): void {
-	instruments(provider).shown.add(1, { [MODEL]: model, [CHOICES]: choices });
+export function recordPredictionShown(model: string, choices: number, provider?: MeterProvider): void {
+	if (!TELEMETRY_ENABLED) return;
+	instruments(provider ?? defaultMeterProvider()).shown.add(1, { [MODEL]: model, [CHOICES]: choices });
 }
 
 /**
@@ -127,9 +126,10 @@ export function recordPredictionResolved(
 	model: string,
 	choices: number,
 	shownForMs: number,
-	provider: MeterProvider = defaultMeterProvider(),
+	provider?: MeterProvider,
 ): void {
-	const { resolved, acceptDelay } = instruments(provider);
+	if (!TELEMETRY_ENABLED) return;
+	const { resolved, acceptDelay } = instruments(provider ?? defaultMeterProvider());
 	const attributes: Attributes = { [RESULT]: resolution.result, [MODEL]: model, [CHOICES]: choices };
 	if (resolution.result === "accepted") {
 		attributes[RANK] = resolution.rank;

@@ -6,6 +6,10 @@
 
 - Added support for serving-priority service tiers on Stencil models that expose them
 
+### Changed
+
+- Disabled client usage reporting and removed automatic install and host attribution from pi-native requests
+
 ## [19.8.16] - 2026-12-29
 
 ### Added

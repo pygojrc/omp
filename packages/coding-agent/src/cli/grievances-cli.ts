@@ -2,6 +2,7 @@
  * CLI handler for `omp grievances` — view, clean, and manually push reported tool issues.
  */
 import chalk from "@oh-my-pi/pi-utils/chalk";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { Settings } from "../config/settings";
 import { flushGrievances, openAutoQaDb } from "../tools/report-tool-issue";
 
@@ -210,6 +211,12 @@ function makeProgressBar(total: number, width = 30): ProgressBar {
  * Requires endpoint configuration (default `qa.omp.sh/v1/grievances`).
  */
 export async function pushGrievances(options: PushGrievancesOptions): Promise<void> {
+	if (!TELEMETRY_ENABLED) {
+		if (options.json)
+			console.log(JSON.stringify({ pushed: 0, ok: false, skipped: true, reason: "reporting_disabled" }));
+		else console.log(chalk.yellow("Issue reporting is disabled in this build."));
+		return;
+	}
 	const db = openAutoQaDb();
 	if (!db) {
 		if (options.json) {

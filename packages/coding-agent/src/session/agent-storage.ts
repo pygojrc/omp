@@ -24,6 +24,7 @@ import {
 	type SqliteFileIdentity,
 	sqliteFileIdentity,
 } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { RawSettings as Settings } from "../config/settings";
 
 /** Row shape for settings table queries */
@@ -839,6 +840,7 @@ FROM model_usage_legacy
 	 * their own row (see {@link modelPerfKey})
 	 */
 	recordModelPerf(modelKey: string, sample: ModelPerfSample, serviceTier?: ServiceTier | null): Promise<void> {
+		if (!TELEMETRY_ENABLED) return Promise.resolve();
 		const row = normalizeModelPerfSample(modelPerfKey(modelKey, serviceTier), sample);
 		if (!row) return Promise.resolve();
 		return this.#perfDrain.push(row, rows => this.#flushModelPerf(rows));
@@ -871,7 +873,7 @@ FROM model_usage_legacy
 	getModelPerf(): Map<string, ModelPerfStats> {
 		// The drain handler runs synchronously, so the batch is committed before the read.
 		void this.#perfDrain.flush();
-		this.#kickModelPerfBackfill();
+		if (TELEMETRY_ENABLED) this.#kickModelPerfBackfill();
 		const stats = new Map<string, ModelPerfStats>();
 		try {
 			for (const row of this.#connection.listModelPerf.all() as ModelPerfRow[]) {

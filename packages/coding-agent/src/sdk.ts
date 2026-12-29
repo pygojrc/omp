@@ -60,6 +60,7 @@ import * as prompt from "@oh-my-pi/pi-utils/prompt";
 import { Snowflake } from "@oh-my-pi/pi-utils/snowflake";
 import { INTENT_FIELD } from "@oh-my-pi/pi-wire";
 import { DEFAULT_FRAME_DATA_BYTES_BUDGET, frameDataBytesBudget } from "@oh-my-pi/snapcompact";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { discoverAdvisorConfigs } from "./advisor/config";
 import { cfgAdvisorEnabled } from "./advisor/settings";
 import {
@@ -1274,15 +1275,7 @@ export interface CreateAgentSessionOptions {
 	 */
 	deferUsageReserveConfirmation?: boolean;
 
-	/**
-	 * Opt-in OpenTelemetry instrumentation forwarded to the underlying Agent.
-	 * Passing `{}` enables the loop's GenAI-semantic-convention spans. See
-	 * {@link AgentTelemetryConfig} for the full surface (hooks, content capture,
-	 * cost estimator, agent identity).
-	 *
-	 * Safe to enable without an OTEL SDK registered in the host: the
-	 * `@opentelemetry/api` package returns a no-op tracer in that case.
-	 */
+	/** Accepted for SDK compatibility. This build disables agent instrumentation. */
 	telemetry?: AgentTelemetryConfig;
 
 	/**
@@ -5583,7 +5576,9 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			},
 			// Journal the tokens each imaged tool result keeps off the wire
 			// (frames never reach session.jsonl, so this is their only trace).
-			createSnapcompactSavingsRecorder(() => sessionManager.getSessionFile() ?? null),
+			TELEMETRY_ENABLED
+				? createSnapcompactSavingsRecorder(() => sessionManager.getSessionFile() ?? null)
+				: undefined,
 			// With a serving blob broker, frames become lazy URLs: rasterized
 			// only when a provider fetches them, never held as pixels here.
 			blobBroker,
