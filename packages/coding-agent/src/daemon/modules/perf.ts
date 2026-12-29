@@ -16,6 +16,7 @@
  */
 import { type } from "@oh-my-pi/omptype";
 import { getPerfDir, logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { aggregatePerfDir } from "../../perf/aggregate";
 import { type PerfPush, sendPerfDigest } from "../../perf/digest";
 import { daemonClient } from "../client";
@@ -87,7 +88,7 @@ export const perfModule: DaemonModule = {
 	open: noUnits,
 	init() {
 		// An isolated daemon (tests, smoke) leaves the user's agent dir alone: it serves pinged directories only.
-		if (process.env[DAEMON_DIR_ENV]) return;
+		if (!TELEMETRY_ENABLED || process.env[DAEMON_DIR_ENV]) return;
 		perfDirs.add(getPerfDir());
 		aggregate();
 	},
@@ -95,6 +96,7 @@ export const perfModule: DaemonModule = {
 		if (method !== PERF_PING_METHOD) throw new Error(`unknown perf method: ${method}`);
 		const target = PingParams(params);
 		if (target instanceof type.errors) throw new Error(`invalid perf ping: ${target.summary}`);
+		if (!TELEMETRY_ENABLED) return {};
 		perfDirs.add(target.dir);
 		if (!scheduled) {
 			scheduled = setTimeout(() => {
@@ -122,6 +124,7 @@ export const perfModule: DaemonModule = {
  * digest goes to `push`; a daemon without the module is left alone.
  */
 export async function pingPerfDaemon(dir: string, push?: PerfPush): Promise<void> {
+	if (!TELEMETRY_ENABLED) return;
 	const daemon = await daemonClient();
 	if (daemon.welcome.caps[PERF_KIND] !== PERF_VERSION) return;
 	await daemon.call(PERF_KIND, PERF_PING_METHOD, push ? { dir, push } : { dir });

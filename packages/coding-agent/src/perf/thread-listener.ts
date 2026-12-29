@@ -4,12 +4,14 @@
  * thread to record. The CLI host installs it in every worker thread it dispatches; until a window
  * opens it costs one unref'd channel.
  */
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { PERF_CHANNEL, type PerfChannelMessage } from "./protocol";
 
 const WORKER_SELECTOR_PREFIX = "__omp_worker_";
 
 /** Listen for sampling windows on this worker thread, labelled by its CLI `selector`. */
 export function listenForPerfWindows(selector: string): void {
+	if (!TELEMETRY_ENABLED) return;
 	const thread = selector.startsWith(WORKER_SELECTOR_PREFIX)
 		? selector.slice(WORKER_SELECTOR_PREFIX.length)
 		: selector;

@@ -7263,7 +7263,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			}
 		}
 		// Background CPU sampling (`dev.perfSampling`) runs while a top-level session's run is active.
-		if (bindsProcessState) disposeCallbacks.add(trackPerfSession(session));
+		if (TELEMETRY_ENABLED && bindsProcessState) disposeCallbacks.add(trackPerfSession(session));
 
 		// Re-applied live on `mcp.shared` changes; attached servers stay where they
 		// are until they are reconnected.

@@ -7,6 +7,7 @@ import type { Profiler, Runtime } from "node:inspector";
 import { isBuiltin } from "node:module";
 import * as path from "node:path";
 import { logger, VERSION } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { walkUpForPackageDir } from "../config";
 import { startInspectorProfile } from "../debug/profiler";
 import { frameLabel, IDLE_FRAME, isRegExpFrame, ROOT_FRAME } from "../utils/cpuprofile";
@@ -54,6 +55,7 @@ export type PerfProfileSummary = Pick<PerfWindow, "busyMs" | "stacks" | "stalls"
  * debug log, when profiling failed: a sampling window is never worth an error.
  */
 export async function captureWindow(thread: string, ms: number, signal: AbortSignal): Promise<PerfWindow | undefined> {
+	if (!TELEMETRY_ENABLED) return undefined;
 	try {
 		const at = Date.now();
 		const session = await startInspectorProfile(SAMPLE_INTERVAL_US, MAX_RUNNING_GAP_US);

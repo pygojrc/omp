@@ -11,6 +11,7 @@
  */
 import { Database } from "bun:sqlite";
 import { APP_NAME, getDotenvEnvValues, isRecord, logger, VERSION } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import type { Settings } from "../config/settings";
 import { truncateHead } from "../tools/streaming-output";
 import { redactUrlForLog } from "../utils/redact-url";
@@ -54,6 +55,7 @@ export interface PerfPush {
  * user's token.
  */
 export function perfPushTarget(settings: Settings): PerfPush | undefined {
+	if (!TELEMETRY_ENABLED) return undefined;
 	const operator = settings.grantAuthority();
 	const endpoint = cfgDevPerfPushEndpoint.get(operator)?.trim();
 	const token = cfgDevPerfPushToken.get(operator)?.trim();
@@ -72,6 +74,7 @@ export async function sendPerfDigest(
 	push: PerfPush,
 	{ signal, now = Date.now() }: { signal: AbortSignal; now?: number },
 ): Promise<void> {
+	if (!TELEMETRY_ENABLED) return;
 	let db: Database;
 	try {
 		db = new Database(perfDbPath(dir), { readwrite: true, create: false });

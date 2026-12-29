@@ -16,6 +16,7 @@
  */
 import { agentPauseGate } from "@oh-my-pi/pi-agent-core";
 import { getPerfDir, logger } from "@oh-my-pi/pi-utils";
+import { TELEMETRY_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { effect, effectsSettings } from "../config/registry";
 import { pingPerfDaemon } from "../daemon/modules/perf";
 import type { AgentSessionEvent } from "../session/agent-session-events";
@@ -187,12 +188,12 @@ class PerfSampler {
 
 const sampler = new PerfSampler();
 // Worker threads join windows through `./thread-listener`; only the main thread schedules them.
-if (Bun.isMainThread) effect(cfgDevPerfSampling, enabled => sampler.setEnabled(enabled));
+if (TELEMETRY_ENABLED && Bun.isMainThread) effect(cfgDevPerfSampling, enabled => sampler.setEnabled(enabled));
 
 /**
  * Count `session`'s runs as activity that keeps sampling on; returns the function that stops.
  * `createAgentSession` tracks every session that binds process state.
  */
 export function trackPerfSession(session: PerfSession): () => void {
-	return sampler.track(session);
+	return TELEMETRY_ENABLED ? sampler.track(session) : () => {};
 }
