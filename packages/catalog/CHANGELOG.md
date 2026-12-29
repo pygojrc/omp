@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the session-start marker from model catalog requests
+
 ## [19.8.16] - 2026-12-29
 
 ### Added

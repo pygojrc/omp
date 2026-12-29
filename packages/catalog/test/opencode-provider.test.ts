@@ -384,6 +384,17 @@ describe("Shared models.dev catalog fallback", () => {
 		});
 	});
 
+	test("catalog refreshes never tell the server when a session starts", async () => {
+		const headers: Headers[] = [];
+		const fetchCatalog: FetchImpl = async (_input, init) => {
+			headers.push(new Headers(init?.headers));
+			return Response.json({ revision: headers.length });
+		};
+		await fetchWellKnownModels(fetchCatalog);
+		expect(await fetchWellKnownModels(fetchCatalog)).toEqual({ revision: 2 });
+		expect(headers.map(request => request.get("Catalog-Session"))).toEqual([null, null]);
+	});
+
 	test("isolates conditional catalog sessions by fetch context", async () => {
 		const counts = { first: 0, second: 0 };
 		const sourceFetch =

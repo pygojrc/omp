@@ -95,13 +95,6 @@ const MODELS_DEV_URL = "https://catalog.stencil.so/models.json.zstd";
 /** Little-endian magic number opening every zstd frame (RFC 8878). */
 const ZSTD_MAGIC = 0xfd2fb528;
 
-/**
- * Marks a session's first catalog request (value `new`). The server logs one
- * row per session, so it counts that request's 304 (a copy kept from an
- * earlier session is still current) in place of the download it saved.
- */
-const CATALOG_SESSION_HEADER = "Catalog-Session";
-
 const ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1";
 const ANTHROPIC_OAUTH_BETA =
 	"claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,redact-thinking-2026-02-12,context-management-2025-06-27,prompt-caching-scope-2026-01-05,advanced-tool-use-2025-11-20,effort-2025-11-24,extended-cache-ttl-2025-04-11";
@@ -222,7 +215,7 @@ async function fetchCatalogPayload(
 		return response.status === 304 ? session.payload : acceptCatalog(session, response);
 	}
 	const copy = await readCatalogCopy();
-	const response = await requestCatalog(fetchImpl, { etag: copy?.etag, sessionStart: true, signal });
+	const response = await requestCatalog(fetchImpl, { etag: copy?.etag, signal });
 	if (response.status !== 304 || !copy) return acceptCatalog(session, response);
 	try {
 		return keepCatalog(session, await decodeCatalog(copy.body), copy.etag);
@@ -234,14 +227,13 @@ async function fetchCatalogPayload(
 
 function requestCatalog(
 	fetchImpl: FetchImpl,
-	options: { etag?: string | null; sessionStart?: boolean; signal?: AbortSignal },
+	options: { etag?: string | null; signal?: AbortSignal },
 ): Promise<Response> {
 	const headers: Record<string, string> = {
 		Accept: "application/zstd, application/json",
 		"User-Agent": USER_AGENT,
 	};
 	if (options.etag) headers["If-None-Match"] = options.etag;
-	if (options.sessionStart) headers[CATALOG_SESSION_HEADER] = "new";
 	return fetchImpl(MODELS_DEV_URL, { method: "GET", headers, signal: options.signal });
 }
 
