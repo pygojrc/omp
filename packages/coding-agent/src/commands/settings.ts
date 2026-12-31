@@ -37,7 +37,7 @@ export const cfgShareStore = register({
 			{
 				value: "gist",
 				label: "GitHub Gist",
-				description: "Push to a secret gist (needs authenticated gh), falling back to the share server",
+				description: "Push only to a secret gist (needs authenticated gh)",
 			},
 		],
 	},

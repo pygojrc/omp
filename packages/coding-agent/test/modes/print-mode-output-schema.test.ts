@@ -17,7 +17,6 @@ import { AuthStorage } from "@oh-my-pi/pi-coding-agent/session/auth-storage";
 import { USER_INTERRUPT_LABEL } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
 import { TempDir } from "@oh-my-pi/pi-utils";
-import * as telemetryExport from "../../src/telemetry-export";
 import * as toolChoice from "../../src/utils/tool-choice";
 import { bareSessionOptions } from "../helpers/sdk-bare-session";
 
@@ -80,7 +79,6 @@ describe("print mode with an output schema", () => {
 		await tempDir.remove();
 	});
 	beforeEach(() => {
-		vi.spyOn(telemetryExport, "flushTelemetryExport").mockResolvedValue();
 		stdout = [];
 		stderr = [];
 		vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {

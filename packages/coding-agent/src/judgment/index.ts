@@ -60,6 +60,7 @@ import { logger, prompt, untilAborted } from "@oh-my-pi/pi-utils";
 import { normalizeModelContextImages } from "../utils/image-loading";
 import { type FittedImage, fitImage } from "../utils/image-resize";
 import { cfgNoJudge, cfgOffline } from "../config/auxiliary-model-policy";
+import { trustedRoleChain, sameModelDestination } from "../config/model-resolver";
 import type { ModelRegistry } from "../config/model-registry";
 import { cfgJudgmentAttemptTimeoutMs } from "../config/model-settings";
 import {
@@ -541,8 +542,23 @@ function allowedJudgeCandidates(
 	candidates: RoleChainCandidate[],
 	settings: Settings,
 	sessionModel?: Model,
+	lead?: Model,
 ): RoleChainCandidate[] {
-	if (!cfgNoJudge.get(settings) && !cfgOffline.get(settings)) return candidates;
+	if (!cfgNoJudge.get(settings) && !cfgOffline.get(settings)) {
+		if (!sessionModel) return candidates;
+		const allowed = trustedRoleChain(
+			"judge",
+			settings,
+			candidates.map(candidate => candidate.model),
+			sessionModel,
+		);
+		return candidates.filter(
+			candidate =>
+				candidate.model === lead ||
+				sameModelDestination(sessionModel, candidate.model) ||
+				allowed.some(entry => entry.model === candidate.model),
+		);
+	}
 	const provider = sessionModel?.provider;
 	return provider ? candidates.filter(candidate => candidate.model.provider === provider) : [];
 }
@@ -607,6 +623,7 @@ export class ChainJudge implements Judge {
 	#candidates: { chain: RoleChainCandidate[]; list: RoleChainCandidate[] } | undefined;
 	#lead:
 		| {
+				model?: Model;
 				source: { pool: Model[]; roleChain: RoleChainCandidate[]; list: RoleChainCandidate[] };
 				roleChain: RoleChainCandidate[];
 				list: RoleChainCandidate[];
@@ -847,17 +864,17 @@ export class ChainJudge implements Judge {
 		}
 		const roleChain = resolved.model ? leadRoleChain(cached.roleChain, resolved.model) : cached.roleChain;
 		const list = resolved.model ? textJudgeRoleChain(roleChain) : cached.list;
-		this.#lead = { source: cached, roleChain, list };
+		this.#lead = { source: cached, model: resolved.model, roleChain, list };
 		return this.#lead;
 	}
 
 	#resolveCandidates(request?: JudgmentRequest): RoleChainCandidate[] {
 		const { sessionModel } = this.#deps;
 		const resolved = this.#roleChains();
-		const restricted = cfgNoJudge.get(this.#deps.settings) || cfgOffline.get(this.#deps.settings);
+		const restricted = !!sessionModel || cfgNoJudge.get(this.#deps.settings) || cfgOffline.get(this.#deps.settings);
 		if (restricted && !sessionModel?.provider) return [];
 		const roleChain = restricted
-			? allowedJudgeCandidates(resolved.roleChain, this.#deps.settings, sessionModel)
+			? allowedJudgeCandidates(resolved.roleChain, this.#deps.settings, sessionModel, this.#lead?.model)
 			: resolved.roleChain;
 		const chain = restricted ? textJudgeRoleChain(roleChain) : resolved.list;
 		const images = request?.images ?? [];

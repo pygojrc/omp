@@ -63,7 +63,7 @@ export default class Share extends Command {
 		const settings = await Settings.loadReadOnly({ cwd });
 		const mode = cfgSecretsEnabled.get(settings);
 		const obfuscator =
-			cfgShareRedactSecrets.get(settings) && isSecretsPasteEnabled(mode)
+			cfgShareRedactSecrets.get(settings.grantAuthority()) && isSecretsPasteEnabled(mode)
 				? await buildSecretObfuscator({
 						cwd,
 						agentDir: getAgentDir(),
@@ -72,8 +72,8 @@ export default class Share extends Command {
 				: undefined;
 
 		const result = await shareSession(sm, {
-			serverUrl: cfgShareServerUrl.get(settings),
-			store: flags.gist ? "gist" : cfgShareStore.get(settings),
+			serverUrl: cfgShareServerUrl.get(settings.grantAuthority()),
+			store: flags.gist ? "gist" : cfgShareStore.get(settings.grantAuthority()),
 			obfuscator,
 		});
 		const lines = [`Share URL: ${result.url}`];

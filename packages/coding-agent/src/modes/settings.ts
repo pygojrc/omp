@@ -1,3 +1,4 @@
+import { AUTOMATIC_UPDATES_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { combine, effect, register, type Setting } from "../config/registry";
 import type { Settings } from "../config/settings";
 import type { ThemePreferences } from "../ui/theme/service";
@@ -1822,7 +1823,7 @@ export const cfgStartupSetupWizard = register({
 export const cfgStartupCheckUpdate = register({
 	id: "startup.checkUpdate",
 	type: "boolean",
-	default: true,
+	default: false,
 	ui: {
 		tab: "interaction",
 		group: "Startup & Updates",
@@ -1856,6 +1857,7 @@ export const cfgUpdateChannel = register({
  */
 export const cfgUpdateAuto = register({
 	id: "update.auto",
+	available: AUTOMATIC_UPDATES_ENABLED,
 	type: "boolean",
 	default: false,
 	ui: {
@@ -1870,7 +1872,7 @@ export const cfgMarketplaceAutoUpdate = register({
 	id: "marketplace.autoUpdate",
 	type: "enum",
 	values: ["off", "notify", "auto"] as const,
-	default: "notify",
+	default: "off",
 	ui: {
 		tab: "interaction",
 		group: "Startup & Updates",

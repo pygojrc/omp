@@ -6,6 +6,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { FetchImpl } from "@oh-my-pi/pi-ai";
+import { STENCIL_PROVIDER } from "@oh-my-pi/pi-catalog/wire/stencil-cloud";
 import { isRecord, parseImageMetadata, readImageMetadata } from "@oh-my-pi/pi-utils";
 import { MediaClient } from "../../stencil/media-client";
 import { inlineImages } from "../media-files";
@@ -2500,6 +2501,15 @@ export async function runMediaImageAction(
 	const explicitModel = activeRequest.model;
 	const normalizedModel = explicitModel !== undefined ? normalizeHostedModelId(explicitModel) : undefined;
 	const hostedModel = normalizedModel?.startsWith("fal/") ? normalizedModel : undefined;
+	if (
+		hostedImage &&
+		!explicitModel &&
+		(specialized || available.image !== "default") &&
+		ctx.model &&
+		ctx.model.provider !== STENCIL_PROVIDER
+	) {
+		throw new ToolError("Choose a fal/* model explicitly to send this image request to Stencil Cloud.");
+	}
 
 	if (specialized) {
 		if (explicitModel !== undefined && !hostedModel) {

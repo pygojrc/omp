@@ -166,6 +166,7 @@ function harness(
 			fetch,
 			reasoning,
 			thinkingCapabilityDbPath: dbPath,
+			allowThinkingProbes: true,
 			...options,
 		}).result();
 	return {
@@ -182,6 +183,15 @@ function harness(
 		off: () => run(undefined, { disableReasoning: true }),
 	};
 }
+
+it("sends only the actual turn when extra thinking requests are disallowed", async () => {
+	await using temp = await TempDir.create("thinking-probe-");
+	const test = probe(temp, () => chatSuccess());
+	await test.run(Effort.High, { allowThinkingProbes: false });
+	await test.run(undefined, { disableReasoning: true, allowThinkingProbes: false });
+	expect(test.probes()).toEqual([]);
+	expect(test.requests).toHaveLength(2);
+});
 
 describe("unknown-dialect thinking off switch", () => {
 	it("learns the template-kwargs switch a host honors, sends it on the real turn, and caches it", async () => {

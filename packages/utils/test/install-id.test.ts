@@ -16,6 +16,14 @@ import { saveEnv } from "./helpers/Uutils2";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 describe("getInstallId", () => {
+	it("keeps a protocol identity across restarts without sharing it across destinations", () => {
+		const first = getInstallId("codex:https://one.invalid");
+		expect(first).not.toBe(getInstallId());
+		expect(first).not.toBe(getInstallId("codex:https://two.invalid"));
+		expect(first).not.toBe(getInstallId("opencode:https://one.invalid"));
+		__resetInstallIdCacheForTests();
+		expect(getInstallId("codex:https://one.invalid")).toBe(first);
+	});
 	let tempRoot = "";
 	let originalAgentDir = "";
 	let restoreEnv: () => void;

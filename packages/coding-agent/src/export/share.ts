@@ -9,7 +9,7 @@
  *      at 1 MB; oversized sessions are truncated (images first, then long
  *      strings, then oldest entries) until the sealed blob fits.
  *   2. A secret GitHub gist (`store: "gist"`, when an authenticated `gh`
- *      exists; falls back to the share server) holding base64 of the blob.
+ *      exists; never switches to another server) holding base64 of the blob.
  *
  * Either way the link is `<serverUrl>/<id>#<base64url key>`. The viewer page
  * served there fetches the blob (gist ids are hex; server ids never are),
@@ -63,7 +63,7 @@ export interface ShareSessionOptions {
 	/**
 	 * Where to upload the sealed blob. `"blob"` (default) posts to the share
 	 * server; `"gist"` pushes to a secret GitHub gist first (needs an
-	 * authenticated `gh`) and falls back to the server.
+	 * authenticated `gh`) without switching destinations on failure.
 	 */
 	store?: ShareStore;
 	/** Agent state for system prompt + tool descriptions in the snapshot. */
@@ -529,8 +529,7 @@ export async function shareSession(sm: SessionManager, options?: ShareSessionOpt
 				sealedBytes: forGist.sealed.byteLength,
 			};
 		}
-		// gh unusable or gist creation failed — fall back to the share server.
-		return shareViaServer(key, data, base, keyText, forGist);
+		throw new Error("Gist upload failed. No other share destination was tried.");
 	}
 
 	return shareViaServer(key, data, base, keyText);
@@ -646,7 +645,7 @@ async function tryCreateGist(sealed: Uint8Array): Promise<{ id: string; url: str
 		await Bun.write(file, Buffer.from(sealed).toString("base64"));
 		const result = await $`gh gist create --public=false ${file}`.quiet().nothrow();
 		if (result.exitCode !== 0) {
-			logger.warn("share: gist creation failed; falling back to share server", {
+			logger.warn("share: gist creation failed", {
 				stderr: result.stderr.toString("utf-8").trim().slice(0, 500),
 			});
 			return null;
@@ -663,18 +662,14 @@ async function tryCreateGist(sealed: Uint8Array): Promise<{ id: string; url: str
 	}
 }
 
-/** Seal to the server cap (reusing `preFit` when it already fits) and upload. */
+/** Seal to the server cap and upload. */
 async function shareViaServer(
 	key: CryptoKey,
 	data: SessionData,
 	base: string,
 	keyText: string,
-	preFit?: SealedSession,
 ): Promise<ShareSessionResult> {
-	const forServer =
-		preFit && preFit.sealed.byteLength <= SERVER_MAX_SEALED_BYTES
-			? preFit
-			: await sealToFit(key, data, SERVER_MAX_SEALED_BYTES);
+	const forServer = await sealToFit(key, data, SERVER_MAX_SEALED_BYTES);
 	const id = await uploadToServer(forServer.sealed, base);
 	return {
 		url: `${base}/${id}#${keyText}`,

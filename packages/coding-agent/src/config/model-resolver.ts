@@ -1821,6 +1821,31 @@ export function resolveModelFromString(
 	return parseModelPattern(value, available, matchPreferences).model;
 }
 
+/** Implicit auxiliary work stays on the session endpoint. A local model consumes no remote credentials. */
+export function sameModelDestination(active: Model | undefined, candidate: Model): boolean {
+	return (
+		candidate.api === "local-inference" ||
+		(active?.provider === candidate.provider && active.baseUrl === candidate.baseUrl)
+	);
+}
+
+/** Project settings may narrow an operator's choices but cannot authorize a new remote destination. */
+export function trustedRoleChain(
+	role: string,
+	settings: Settings,
+	pool: Model[],
+	active: Model | undefined,
+): RoleChainCandidate[] {
+	const chain = resolveRoleChain(role, settings, pool);
+	let grants: RoleChainCandidate[] | undefined;
+	return chain.filter(({ model, explicit }) => {
+		if (sameModelDestination(active, model)) return true;
+		if (!explicit) return false;
+		grants ??= resolveRoleChain(role, settings.grantAuthority(), pool);
+		return grants.some(grant => grant.explicit && grant.model === model);
+	});
+}
+
 /** A resolved role-chain attempt and whether configuration explicitly admitted it. */
 export interface RoleChainCandidate {
 	model: Model<Api>;

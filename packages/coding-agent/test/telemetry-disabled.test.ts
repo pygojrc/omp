@@ -7,7 +7,7 @@ import { aggregatePerfDir } from "@oh-my-pi/pi-coding-agent/perf/aggregate";
 import { sendPerfDigest } from "@oh-my-pi/pi-coding-agent/perf/digest";
 import type { PerfWindow } from "@oh-my-pi/pi-coding-agent/perf/protocol";
 import { walPath } from "@oh-my-pi/pi-coding-agent/perf/wal";
-import { initTelemetryExport, isTelemetryExportEnabled } from "@oh-my-pi/pi-coding-agent/telemetry-export";
+import { cfgTelemetryOtlpExportEnabled } from "@oh-my-pi/pi-coding-agent/telemetry-settings";
 import type { ToolSession } from "@oh-my-pi/pi-coding-agent/tools";
 import { flushGrievances } from "@oh-my-pi/pi-coding-agent/tools/report-tool-issue";
 import { specialToolCommands } from "@oh-my-pi/pi-coding-agent/tools/resolve";
@@ -43,8 +43,8 @@ test("an explicit OTLP endpoint and full capture cannot activate the exporter or
 			OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: "full",
 		},
 		async () => {
-			await initTelemetryExport(true);
-			expect(isTelemetryExportEnabled()).toBe(false);
+			const settings = Settings.isolated({ "telemetry.otlpExportEnabled": true });
+			expect(cfgTelemetryOtlpExportEnabled.get(settings)).toBe(false);
 			expect(resolveTelemetry({ captureMessageContent: "full" }, "session")).toBeUndefined();
 		},
 	);

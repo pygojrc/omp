@@ -1432,7 +1432,7 @@ export function getSSHConfigPath(scope: "user" | "project", cwd: string = getPro
 // Install identity
 // =============================================================================
 
-let cachedInstallId: string | null = null;
+const cachedInstallIds = new Map<string, string>();
 
 const INSTALL_ID_FILE = "install-id";
 /**
@@ -1448,29 +1448,22 @@ export function getAppName(): string {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Persistent per-install UUID stored at `~/.omp/install-id`.
- *
- * Generated lazily on first call and persisted with `O_CREAT|O_EXCL` so
- * concurrent first-call races don't clobber each other (loser re-reads the
- * winner's id). Survives independently of agent state: deleting
- * `~/.omp/agent/` does not regenerate it. Server-side dedup for grievance
- * pushes (and similar telemetry) keys on this id.
- *
- * Anchored to the base config root (`~/.omp/install-id`) regardless of the
- * active profile: install identity is per-install, not per-profile, so every
- * profile shares one id and the global cache stays correct no matter the
- * profile / `getInstallId` call order.
- */
-export function getInstallId(): string {
-	if (cachedInstallId) return cachedInstallId;
-	const filePath = path.join(getBaseConfigRoot(), INSTALL_ID_FILE);
+/** Isolate protocol-required identifiers by service and endpoint. Never store URLs or credentials in file names. */
+export function getInstallId(scope?: string): string {
+	const file = scope ? `${INSTALL_ID_FILE}-${Bun.SHA256.hash(scope, "hex")}` : INSTALL_ID_FILE;
+	const cached = cachedInstallIds.get(file);
+	if (cached) return cached;
+	const id = loadInstallId(path.join(getBaseConfigRoot(), file));
+	cachedInstallIds.set(file, id);
+	return id;
+}
+
+function loadInstallId(filePath: string): string {
 
 	let observedInvalid = false;
 	try {
 		const existing = fs.readFileSync(filePath, "utf8").trim();
 		if (UUID_RE.test(existing)) {
-			cachedInstallId = existing;
 			return existing;
 		}
 		// File present but unparseable — fall through and overwrite below.
@@ -1499,7 +1492,6 @@ export function getInstallId(): string {
 			try {
 				const existing = fs.readFileSync(filePath, "utf8").trim();
 				if (UUID_RE.test(existing)) {
-					cachedInstallId = existing;
 					return existing;
 				}
 			} catch {}
@@ -1508,11 +1500,10 @@ export function getInstallId(): string {
 		// this process has a stable value; future processes will retry.
 	}
 
-	cachedInstallId = next;
 	return next;
 }
 
 /** Test-only: clear cached install id. Never call from production code. */
 export function __resetInstallIdCacheForTests(): void {
-	cachedInstallId = null;
+	cachedInstallIds.clear();
 }

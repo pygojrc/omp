@@ -890,6 +890,8 @@ export interface StreamOptions {
 	providerSessionState?: Map<string, ProviderSessionState>;
 	/** @internal Registry-scoped models.db for persistent unknown-model thinking probes. */
 	thinkingCapabilityDbPath?: string;
+	/** Allow additional, potentially billed requests to learn an unknown model's reasoning controls. */
+	allowThinkingProbes?: boolean;
 	/**
 	 * Session a side request branches from, so it can read the parent's cached
 	 * prefix. Providers that keep per-conversation request controls (OpenAI

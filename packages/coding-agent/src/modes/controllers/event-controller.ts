@@ -611,7 +611,7 @@ export class EventController {
 						registry: session.modelRegistry,
 						sessionId: session.sessionId,
 						metadataResolver: provider => session.agent.metadataForProvider(provider),
-						getSessionProvider: () => session.model?.provider,
+						getSessionModel: () => session.model,
 						usageLedger: session.sessionManager,
 					})
 				: null,

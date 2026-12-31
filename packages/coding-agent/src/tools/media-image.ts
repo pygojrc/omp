@@ -15,7 +15,12 @@ import { MediaJobUnsettledError, ProviderHttpError } from "@oh-my-pi/pi-ai/error
 import { getEffectiveTokenCost } from "@oh-my-pi/pi-catalog/models";
 import { isEnoent, logger, parseImageMetadata, ptree, truncate, untilAborted } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
-import { type RoleChainCandidate, resolveModelRoleValue, resolveRoleChain } from "../config/model-resolver";
+import {
+	type RoleChainCandidate,
+	resolveModelRoleValue,
+	trustedRoleChain,
+	sameModelDestination,
+} from "../config/model-resolver";
 import { roleCandidatePool } from "../config/model-roles";
 import { isAuthenticated, type ModelRegistry } from "../config/model-registry";
 import { settings, type Settings } from "../config/settings";
@@ -188,7 +193,7 @@ function defaultImageCandidates(chain: RoleChainCandidate[], sessionModel: Model
 		: [];
 	const ordered = [
 		...chain.filter(candidate => candidate.explicit).map(candidate => candidate.model),
-		...sessionCandidates,
+		...sessionCandidates.filter(model => model && sameModelDestination(sessionModel, model)),
 		...chain.filter(candidate => !candidate.explicit).map(candidate => candidate.model),
 	];
 	const seen = new Set<string>();
@@ -219,7 +224,11 @@ export function imageAvailability(
 		return model.hostedImage !== undefined || resolveHostedImageCarrier(registry, model, sessionModel) !== undefined;
 	};
 	const pool = roleCandidatePool("image", settingsInstance, registry);
-	const defaults = defaultImageCandidates(resolveRoleChain("image", settingsInstance, pool), sessionModel, pool);
+	const defaults = defaultImageCandidates(
+		trustedRoleChain("image", settingsInstance, pool, sessionModel),
+		sessionModel,
+		pool,
+	);
 	if (defaults.some(usable)) return "default";
 	return pool.some(usable) ? "explicit" : undefined;
 }
@@ -375,7 +384,11 @@ export function generateImageMedia(
 			if (!selected) throw new Error(`Image model selector did not match an available image model: ${params.model}`);
 			candidates = [selected];
 		} else {
-			candidates = defaultImageCandidates(resolveRoleChain("image", effectiveSettings, pool), ctx.model, pool);
+			candidates = defaultImageCandidates(
+				trustedRoleChain("image", effectiveSettings, pool, ctx.model),
+				ctx.model,
+				pool,
+			);
 		}
 
 		const failures: ProviderHttpError[] = [];

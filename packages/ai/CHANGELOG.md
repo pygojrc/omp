@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Unknown models use configured or cached reasoning controls without additional paid probes. Opt in with `OMP_ALLOW_THINKING_PROBES=1` or the SDK's `allowThinkingProbes` option.
+
 ## [19.9.1] - 2026-12-30
 
 ### Added

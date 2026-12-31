@@ -15,6 +15,7 @@ import {
 	withFileLockSync,
 } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
+import { trustedRoleChain } from "../config/model-resolver";
 import type { ModelRegistry } from "../config/model-registry";
 import {
 	resolveConfiguredModelPatterns,
@@ -70,6 +71,7 @@ export function createSkillDescriptionCompressor(
 		getTelemetry?: () => AgentTelemetry | undefined;
 		getCostGate?: () => CostGateApi | undefined;
 		getSessionProvider?: () => string | undefined;
+		getSessionModel?: () => Model | undefined;
 		usageLedger?: Partial<ModelUsageLedger>;
 		purpose?: string;
 		oneshotKind?: string;
@@ -77,6 +79,13 @@ export function createSkillDescriptionCompressor(
 ): SkillDescriptionCompressor {
 	const select = (): Model<Api> | undefined => {
 		let available: Model<Api>[];
+		if (options.getSessionModel && !cfgOffline.get(settings)) {
+			const models = registry.getAvailable();
+			return (
+				trustedRoleChain("smol", settings, models, options.getSessionModel())[0]?.model ??
+				trustedRoleChain("tiny", settings, models, options.getSessionModel())[0]?.model
+			);
+		}
 		if (cfgOffline.get(settings)) {
 			// Offline mode reads only the session provider's catalog.
 			const provider = options.getSessionProvider?.();

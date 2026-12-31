@@ -11,6 +11,7 @@ import {
 import { getAgentDir, setAgentDir } from "@oh-my-pi/pi-utils/dirs";
 
 const ENV_KEYS = [
+	"OMP_REFRESH_PUBLIC_CATALOG",
 	"NODE_ENV",
 	"PI_CONFIG_DIR",
 	"PI_CODING_AGENT_DIR",
@@ -46,6 +47,7 @@ describe("Codex client version cache", () => {
 		process.env.XDG_CACHE_HOME = xdgCache;
 		// bun test's NODE_ENV=test pins the version and would bypass the on-disk record.
 		process.env.NODE_ENV = "production";
+		process.env.OMP_REFRESH_PUBLIC_CATALOG = "1";
 		// A fresh resolver is required because XDG roots are resolved and cached per DirResolver.
 		setAgentDir(defaultAgentDir);
 		__resetCodexClientVersionCacheForTests();

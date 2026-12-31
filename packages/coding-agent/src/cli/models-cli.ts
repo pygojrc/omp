@@ -266,7 +266,7 @@ export async function runModelsListing(options: RunModelsListingOptions): Promis
 		}
 		runtime.pendingProviderRegistrations = [];
 		// Discover runtime (extension) provider catalogs now that they are registered.
-		await modelRegistry.refreshRuntimeProviders(action === "refresh" ? "online" : "online-if-uncached");
+		await modelRegistry.refreshRuntimeProviders(action === "refresh" ? "online" : "offline");
 
 		for (const warning of modelRegistry.drainConfigWarnings()) {
 			process.stderr.write(`${chalk.yellow(`Warning: ${warning}`)}\n`);
@@ -310,7 +310,7 @@ export async function runModelsCommand({ action, pattern, flags }: ModelsCommand
 			process.stderr.write("Refreshing models from all providers…\n");
 		}
 		await modelRegistry.refresh(
-			refresh ? "online" : "online-if-uncached",
+			refresh ? "online" : "offline",
 			refresh ? { refreshCommandCredentials: true } : undefined,
 		);
 		await runModelsListing({

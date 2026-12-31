@@ -19,8 +19,9 @@ import { STENCIL_PROVIDER } from "@oh-my-pi/pi-catalog/wire/stencil-cloud";
 import { formatBytes, isRecord } from "@oh-my-pi/pi-utils";
 import { assertNotHeldOpen } from "@oh-my-pi/pi-utils/held-file";
 import { cfgOffline } from "../../config/auxiliary-model-policy";
+import { trustedRoleChain, sameModelDestination } from "../../config/model-resolver";
 import type { ModelRegistry } from "../../config/model-registry";
-import { resolveModelRoleValue, resolveRoleChain } from "../../config/model-resolver";
+import { resolveModelRoleValue } from "../../config/model-resolver";
 import { roleCandidatePool } from "../../config/model-roles";
 import { settings as defaultSettings, type Settings } from "../../config/settings";
 import { cfgRetryFallbackChains } from "../../session/settings";
@@ -3023,9 +3024,15 @@ function defaultSpeakTargets(
 		!parsedLanguage.auto &&
 		parsedLanguage.code !== undefined &&
 		parsedLanguage.code !== "en";
-	let models = resolveSpeechCandidates(settingsInstance, ctx.modelRegistry, wantsMp3).map(
-		candidate => candidate.model,
+	const permitted = trustedRoleChain(
+		"speech",
+		settingsInstance,
+		roleCandidatePool("speech", settingsInstance, ctx.modelRegistry),
+		ctx.model,
 	);
+	let models = resolveSpeechCandidates(settingsInstance, ctx.modelRegistry, wantsMp3)
+		.filter(candidate => permitted.some(entry => entry.model === candidate.model))
+		.map(candidate => candidate.model);
 	if (!explicit && (wantsMp3 || wantsNonEnglish)) {
 		models = [
 			...models.filter(model => model.api !== "local-inference"),
@@ -3042,7 +3049,8 @@ function defaultSpeakTargets(
 			targets.push({ kind: "model", model });
 		}
 	}
-	if (!explicit && hostedOk) for (const id of HOSTED_TTS_FALLBACK) targets.push({ kind: "hosted", id });
+	if (!explicit && hostedOk && ctx.model?.provider === STENCIL_PROVIDER)
+		for (const id of HOSTED_TTS_FALLBACK) targets.push({ kind: "hosted", id });
 	return targets;
 }
 
@@ -3055,10 +3063,10 @@ function defaultTranscribeTargets(
 	const pool = transcriptionPool(settingsInstance, ctx.modelRegistry);
 	const explicit = hasExplicitRole(settingsInstance, "dictation");
 	const offline = cfgOffline.get(settingsInstance);
-	const hostedStt = hostedAllowed(available, ["stt"], ctx);
+	const hostedStt = (explicit || ctx.model?.provider === STENCIL_PROVIDER) && hostedAllowed(available, ["stt"], ctx);
 	if (explicit) {
 		const explicitTargets: SpeechTarget[] = [];
-		for (const { model } of resolveRoleChain("dictation", settingsInstance, pool)) {
+		for (const { model } of trustedRoleChain("dictation", settingsInstance, pool, ctx.model)) {
 			if (offline && model.provider !== ctx.model?.provider) continue;
 			if (model.provider === STENCIL_PROVIDER && model.id.startsWith("fal/")) {
 				if (hostedStt) explicitTargets.push({ kind: "hosted", id: model.id });
@@ -3077,7 +3085,7 @@ function defaultTranscribeTargets(
 		return out;
 	};
 	const localModels = pool.filter(model => model.api === "local-inference");
-	const cloudModels = pool.filter(model => isTranscriptionApi(model.api));
+	const cloudModels = pool.filter(model => isTranscriptionApi(model.api) && sameModelDestination(ctx.model, model));
 	const ordered = [...localModels, ...cloudModels];
 	const scribe: SpeechTarget = { kind: "hosted", id: "fal/elevenlabs/speech-to-text/scribe-v2" };
 	const wizper: SpeechTarget = { kind: "hosted", id: "fal/wizper" };

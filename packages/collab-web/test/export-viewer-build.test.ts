@@ -36,7 +36,7 @@ it("pins the exact uploaded bytes and removes only obsolete content-addressed fi
 		integrity: `sha256-${digest.toBase64()}`,
 		size: bytes.length,
 	});
-	expect(await output("viewer.generated.json").json()).toEqual(metadata);
+	expect(await output("viewer.generated.json").json()).toMatchObject(metadata);
 	expect(await obsolete.exists()).toBe(false);
 	expect(await unrelated.text()).toBe("unrelated");
 	expect((await fs.stat(directory)).isDirectory()).toBe(true);

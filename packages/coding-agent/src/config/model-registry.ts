@@ -782,6 +782,7 @@ export class ModelRegistry {
 	#runtimeModelManagers: Map<string, { options: ModelManagerOptions<Api>; sourceId: string }> = new Map();
 	#ignoreLocalModelConfig: boolean;
 	#fetch: FetchImpl;
+	#catalogFetch?: FetchImpl;
 	#settings: Settings | undefined;
 	/** Registry this one mirrors (on another thread); see the constructor option. */
 	#owner: ModelRegistryOwner | undefined;
@@ -1030,6 +1031,7 @@ export class ModelRegistry {
 			settings: options?.settings,
 		};
 		this.#settings = options?.settings;
+		this.#catalogFetch = options?.fetch;
 		this.#fetch =
 			options?.fetch ??
 			(isBunTestRuntime()
@@ -4445,7 +4447,7 @@ export class ModelRegistry {
 			baseUrl: this.#descriptorBaseUrl(descriptor.providerId),
 			fetch: this.#discoveryFetch(descriptor.providerId),
 			// The models.dev catalog is shared across providers: one provider's proxy must not carry it.
-			catalogFetch: this.#fetch,
+			catalogFetch: this.#catalogFetch,
 		};
 		const preparedConfig =
 			getProviderDefinition(descriptor.providerId)?.prepareModelDiscovery?.(discoveryConfig) ?? discoveryConfig;
@@ -4459,7 +4461,7 @@ export class ModelRegistry {
 		if (prefix && baseUrl) managerOptions.cacheFallback = { prefix, baseUrl };
 		const modelsDev = managerOptions.modelsDev
 			? { ...managerOptions.modelsDev, additiveOnly: true }
-			: modelsDevCatalogFallback(descriptor.providerId, this.#fetch);
+			: modelsDevCatalogFallback(descriptor.providerId, this.#catalogFetch);
 		return modelsDev ? { ...managerOptions, modelsDev } : managerOptions;
 	}
 
@@ -4529,7 +4531,14 @@ export class ModelRegistry {
 		// A pi-native override routes the provider through a gateway, which is not
 		// the provider's listing API. Descriptors that ignore the override's base
 		// URL would also send the gateway key to the provider itself.
+		// An empty cache isn't consent to contact every public, keyless provider.
+		// Retain explicit refreshes, selected providers and configured endpoints.
 		const discoverable = (providerId: string): boolean =>
+			(strategy !== "online-if-uncached" ||
+				providerFilter !== undefined ||
+				this.#providerOverrides.has(providerId) ||
+				this.#runtimeProviderOverrides.has(providerId) ||
+				this.#hasStartupDiscoveryAuth(providerId)) &&
 			!disabledProviders.has(providerId) &&
 			(this.#runtimeProviderOverrides.get(providerId)?.transport ??
 				this.#providerOverrides.get(providerId)?.transport) !== "pi-native" &&
@@ -4613,7 +4622,7 @@ export class ModelRegistry {
 			if (BUILT_IN_MODEL_MANAGER_PROVIDER_IDS[providerId] === true) continue;
 			if (bundledProviderIds[providerId] !== true) continue;
 			if (!discoverable(providerId) || this.#runtimeModelManagers.has(providerId)) continue;
-			const modelsDev = modelsDevCatalogFallback(providerId, this.#fetch);
+			const modelsDev = modelsDevCatalogFallback(providerId, this.#catalogFetch);
 			if (!modelsDev) continue;
 			sources.push({
 				providerId,

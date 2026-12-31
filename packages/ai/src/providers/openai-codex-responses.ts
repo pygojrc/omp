@@ -265,6 +265,7 @@ export interface OpenAICodexCompactionStreamOptions extends Omit<OpenAICodexResp
 
 /** Inputs for synthesizing Codex request identity outside the normal stream path. */
 export interface OpenAICodexCompatibilityMetadataOptions {
+	baseUrl?: string;
 	sessionId?: string;
 	/** Inherited prompt-cache route of a fork; see {@link OpenAICodexResponsesOptions.cacheAffinitySessionId}. */
 	cacheAffinitySessionId?: string;
@@ -617,9 +618,9 @@ function clearCodexTurnStatesForNewTurn(
 	if (startNewTurn && compaction?.phase !== "standalone_turn") session.turnStates.clear();
 }
 
-function createCodexCompatibilityIdentity(session: CodexMetadataSessionState): CodexCompatibilityIdentity {
+function createCodexCompatibilityIdentity(session: CodexMetadataSessionState, baseUrl = CODEX_BASE_URL): CodexCompatibilityIdentity {
 	return {
-		installationId: getInstallId(),
+		installationId: getInstallId(`codex:${baseUrl.replace(/\/+$/, "")}`),
 		sessionId: session.sessionId,
 		threadId: session.threadId,
 		windowId: session.windowId,
@@ -659,6 +660,7 @@ function createCodexRequestMetadata(
 	session: CodexMetadataSessionState,
 	requestKind: OpenAICodexRequestKind,
 	options: {
+		baseUrl?: string;
 		startNewTurn: boolean;
 		turnStartedAtUnixMs?: number;
 		clientMetadata?: Readonly<Record<string, string>>;
@@ -671,7 +673,7 @@ function createCodexRequestMetadata(
 		session.turnId = crypto.randomUUID();
 		session.turnStartedAtUnixMs = options.turnStartedAtUnixMs;
 	}
-	const identity = createCodexCompatibilityIdentity(session);
+	const identity = createCodexCompatibilityIdentity(session, options.baseUrl);
 	// codex-rs `set_parent_turn_id` ignores blank values; keep the original
 	// spelling when non-blank.
 	const parentTurnId = options.parentTurnId?.trim() ? options.parentTurnId : undefined;
@@ -754,6 +756,7 @@ export function createOpenAICodexCompatibilityMetadata(
 	);
 	clearCodexTurnStatesForNewTurn(session, startNewTurn, options.compaction);
 	const metadata = createCodexRequestMetadata(session, options.requestKind, {
+		baseUrl: options.baseUrl,
 		startNewTurn,
 		turnStartedAtUnixMs: options.turnStartedAtUnixMs ?? (startNewTurn || !session.turnId ? Date.now() : undefined),
 		clientMetadata: options.clientMetadata,
@@ -1488,6 +1491,7 @@ function createCodexRequestContext(
 	// the same credential/backend/model/Lite key as its transport session.
 	const turnState = standaloneCompaction ? {} : getOrCreateCodexTurnState(metadataSession, sessionKey);
 	const requestMetadata = createCodexRequestMetadata(metadataSession, requestKind, {
+		baseUrl,
 		startNewTurn,
 		turnStartedAtUnixMs: compaction
 			? startNewTurn || !metadataSession.turnId
@@ -3598,7 +3602,7 @@ export async function prewarmOpenAICodexResponses(
 	const metadataSession = getOrCreateCodexMetadataSessionState(transportSessionId, providerSessionState);
 	const turnState = getOrCreateCodexTurnState(metadataSession, sessionKey);
 	const codexClientVersion = getCodexClientVersion();
-	const requestIdentity = createCodexCompatibilityIdentity(metadataSession);
+	const requestIdentity = createCodexCompatibilityIdentity(metadataSession, baseUrl);
 	requestIdentity.affinitySessionId = normalizeOpenAIPromptCacheKey(resolveCacheAffinitySessionId(options));
 	const attestation = await getCodexAttestationHeader(accountId);
 	const routedRequest: Pick<RequestBody, "model" | "service_tier"> = {

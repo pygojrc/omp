@@ -22,7 +22,8 @@ export function spotlightAllowed(
 	url = cfgSpotlightUrl.get(settings),
 ): boolean {
 	return (
-		cfgSpotlightExperimentEnabled.get(settings) &&
+		cfgSpotlightExperimentEnabled.get(settings.grantAuthority()) &&
+		url === cfgSpotlightUrl.get(settings.grantAuthority()) &&
 		((!cfgNoSpotlight.get(settings) && !cfgOffline.get(settings)) ||
 			(url === stencilCloudUrl("/v1/spotlight") && sessionProvider === "stencil"))
 	);

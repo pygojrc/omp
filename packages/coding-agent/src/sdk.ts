@@ -340,7 +340,7 @@ import { createSnapcompactSavingsRecorder } from "./session/snapcompact-savings-
 import { createSpeculativeToolExecutionConfig } from "./speculation/host";
 import { closeAllConnections } from "./ssh/connection-manager";
 import { peekStencilAuth } from "./stencil/credential";
-import { knownMediaKinds, refreshMediaKinds } from "./stencil/media-roster";
+import { knownMediaKinds, MEDIA_KINDS, refreshMediaKinds } from "./stencil/media-roster";
 import {
 	type BuildSystemPromptResult,
 	buildSystemPrompt as buildSystemPromptInternal,
@@ -3308,7 +3308,7 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 		const availableMedia = (options?: { refresh: boolean }): MediaAvailability => {
 			if (!options?.refresh && mediaCapabilities) return mediaCapabilities;
 			const loggedIn = peekStencilAuth(authStorage).status !== "missing";
-			const kinds = (loggedIn && knownMediaKinds(settings.getStorage())) || [];
+			const kinds = loggedIn ? (knownMediaKinds(settings.getStorage()) ?? MEDIA_KINDS) : [];
 			mediaCapabilities = mediaAvailability(settings, modelRegistry, session?.model ?? model, kinds);
 			return mediaCapabilities;
 		};
@@ -6602,29 +6602,22 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
 			const invalidateMedia = (): void => {
 				mediaCapabilities = undefined;
 			};
-			/** Ask Stencil Cloud which media kinds it has, when that is unknown, old, or `force`d by a new login. */
-			const refreshMediaRoster = (force = false): void => {
-				if (!cfgMediaEnabled.get(settings) || !toolRegistry.has("eval")) return;
-				if (peekStencilAuth(authStorage).status === "missing") return;
-				const cloud = { authStorage, sessionId: sessionManager.getSessionId() };
-				void refreshMediaKinds(cloud, settings.getStorage(), force).then(invalidateMedia);
-			};
-			// Logins and catalogs may have landed while the session was being built.
+			// Use cached or locally supported kinds at startup; only refresh on an explicit login.
 			invalidateMedia();
-			refreshMediaRoster();
-			cfgMediaEnabled.listen(session, () => refreshMediaRoster());
 			let stencilAuth = peekStencilAuth(authStorage).status;
 			unsubscribeMediaCredentials = authStorage.credentials.onGeneration(() => {
 				const status = peekStencilAuth(authStorage).status;
 				const loggedIn = status !== stencilAuth && status !== "missing";
 				stencilAuth = status;
 				invalidateMedia();
-				if (loggedIn) refreshMediaRoster(true);
+				if (loggedIn && cfgMediaEnabled.get(settings) && toolRegistry.has("eval")) {
+					const cloud = { authStorage, sessionId: sessionManager.getSessionId() };
+					void refreshMediaKinds(cloud, settings.getStorage(), true).then(invalidateMedia);
+				}
 			});
 			session.addDisposer(
 				modelRegistry.onCatalogLanded(() => {
 					invalidateMedia();
-					refreshMediaRoster();
 				}),
 			);
 			session.addDisposer(

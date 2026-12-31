@@ -275,7 +275,7 @@ async function fetchProviderModelsFromCatalog(
 async function loadModelsDevData(): Promise<ModelSpec[]> {
 	try {
 		console.log("Fetching stencil.so catalog from catalog.stencil.so...");
-		const data = await fetchWellKnownModels();
+		const data = await fetchWellKnownModels(fetch);
 		const models = mapModelsDevToModels(data as Record<string, unknown>, MODELS_DEV_PROVIDER_DESCRIPTORS);
 		models.sort((a, b) => a.id.localeCompare(b.id));
 		console.log(`Loaded ${models.length} models from stencil.so`);

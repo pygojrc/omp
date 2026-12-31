@@ -13,6 +13,7 @@ import {
 import { prompt } from "@oh-my-pi/pi-utils";
 import { extractTextContent } from "../commit/utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
+import { trustedRoleChain, sameModelDestination } from "../config/model-resolver";
 import {
 	expandRoleAlias,
 	extractExplicitThinkingSelector,
@@ -114,6 +115,15 @@ export function resolveMediaModel(session: ToolSession, kind: MediaRequestKind):
 		availableModels = modelRegistry.getAvailableForProviders(new Set([offlineProvider]));
 	}
 
+	const activeModel = session.getActiveModel?.();
+	if (!offline && activeModel) {
+		const granted = ["vision", "default"].flatMap(role =>
+			trustedRoleChain(role, session.settings, availableModels, activeModel),
+		);
+		availableModels = availableModels.filter(
+			model => sameModelDestination(activeModel, model) || granted.some(item => item.model === model),
+		);
+	}
 	if (kind.declaredOnly) {
 		const active = session.getActiveModel?.();
 		if (active && accepts(active)) return { model: active, selectedPattern: activeModelPattern };

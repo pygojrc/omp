@@ -370,6 +370,7 @@ export async function requestCompactionV2Streaming(
 		const { createOpenAICodexCompatibilityMetadata } =
 			await import("@oh-my-pi/pi-ai/providers/openai-codex-responses");
 		codexMetadata = createOpenAICodexCompatibilityMetadata({
+			baseUrl: model.baseUrl,
 			sessionId: request.sessionId,
 			cacheAffinitySessionId: request.cacheAffinitySessionId,
 			providerSessionState: options?.providerSessionState,

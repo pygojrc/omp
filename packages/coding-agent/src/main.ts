@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as tty from "node:tty";
 import type { ThinkingLevel } from "@oh-my-pi/pi-agent-core/thinking";
 import type { AudioContent, ImageContent, Model } from "@oh-my-pi/pi-ai";
-import { getModelPricingStatus, modelsAreEqual, routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
+import { modelsAreEqual, routedModelsAreEqual } from "@oh-my-pi/pi-catalog/models";
 import type { ModelKind } from "@oh-my-pi/pi-catalog/types";
 import { ensureSqliteLockShim, errorMessage, hasFsCode, isEnoent, isEnotdir } from "@oh-my-pi/pi-utils";
 import { bindAgentMesh } from "./irc/mesh";
@@ -149,8 +149,6 @@ import { shouldShowStartupSplash } from "./startup-splash";
 import { startParentWatchdog } from "./subprocess/parent-watchdog";
 import { discoverTitleSystemPromptFile, resolvePromptInput } from "./system-prompt";
 import type { RestoreOutcome } from "./task/restore";
-import { createTelemetryExportConfig, initTelemetryExport, isTelemetryExportEnabled } from "./telemetry-export";
-import { cfgTelemetryOtlpExportEnabled } from "./telemetry-settings";
 import { registerLocalInferenceApi } from "./tiny/local-inference-api";
 import { automaticThinkingLevel, concreteThinkingLevel, parseConfiguredThinkingLevel } from "./thinking/levels";
 import type { LspStartupServerInfo } from "./tools";
@@ -316,7 +314,7 @@ function isRpcMode(mode: Args["mode"]): mode is "rpc" | "rpc-ui" {
 }
 
 async function checkForNewVersion(currentVersion: string): Promise<string | undefined> {
-	if (!cfgStartupCheckUpdate.get(settings) && !cfgUpdateAuto.get(settings)) {
+	if (!cfgStartupCheckUpdate.get(settings.grantAuthority()) && !cfgUpdateAuto.get(settings)) {
 		return;
 	}
 	try {
@@ -846,7 +844,7 @@ async function runInteractiveMode(
 			mode.shell.host?.releaseFirstFrame();
 		}
 		const notifyNewVersion = (newVersion: string): void => {
-			if (cfgStartupCheckUpdate.get(settings)) mode.showNewVersionNotification(newVersion);
+			if (cfgStartupCheckUpdate.get(settings.grantAuthority())) mode.showNewVersionNotification(newVersion);
 		};
 		if (cfgUpdateAuto.get(settings)) {
 			const { runAutoUpdate } = require("./cli/auto-update") as typeof AutoUpdate;
@@ -2209,7 +2207,6 @@ export async function runRootCommand(
 		}
 		await pluginPreloadPromise;
 
-		let startupTelemetry: CreateAgentSessionOptions["telemetry"];
 		let startupTopLevelExtensions: CreateAgentSessionOptions["topLevelExtensions"];
 		// SQLite runs on OFD locks; without them reading a live store in-process can corrupt it (#15586).
 		if (process.platform === "linux" && !ensureSqliteLockShim()) {
@@ -2249,32 +2246,16 @@ export async function runRootCommand(
 				showsTitle: isProtocolMode,
 				deferHintCompression: isInteractive,
 				settings: settingsInstance,
-				telemetry: startupTelemetry,
 				topLevelExtensions: startupTopLevelExtensions,
 				onPrewalkWarning: startupWarning,
 			});
 		};
 		let sessionOptions = await buildStartupSessionOptions(sessionManager);
 		const marketplaceAutoUpdateOptions: MarketplaceAutoUpdateOptions = {
-			autoUpdate: cfgMarketplaceAutoUpdate.get(settingsInstance),
+			autoUpdate: cfgMarketplaceAutoUpdate.get(settingsInstance.grantAuthority()),
 			resolveActiveProjectRegistryPath,
 			clearPluginRootsCache: clearPluginRootsAndCaches,
 		};
-
-		// OTEL: register global OTLP exporters when configured and turn on the agent loop's telemetry hooks.
-		await logger.time(
-			"initTelemetryExport",
-			initTelemetryExport,
-			cfgTelemetryOtlpExportEnabled.get(settingsInstance),
-		);
-		if (isTelemetryExportEnabled()) {
-			// A model without a known rate card reports an unavailable cost instead of $0.
-			sessionOptions.telemetry = createTelemetryExportConfig(sessionOptions.telemetry, (providerId, modelId) => {
-				const model = modelRegistry.find(providerId, modelId);
-				return model !== undefined && getModelPricingStatus(model) !== "unknown";
-			});
-			startupTelemetry = sessionOptions.telemetry;
-		}
 
 		let apiKeyProvider = sessionOptions.model?.provider;
 		if (parsedArgs.apiKey) {

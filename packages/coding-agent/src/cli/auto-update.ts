@@ -13,6 +13,7 @@
  * running `omp.exe` aside and natives load from per-version copies under `~/.omp/natives/`.
  */
 import * as fs from "node:fs/promises";
+import { AUTOMATIC_UPDATES_ENABLED } from "@oh-my-pi/pi-utils/telemetry-policy";
 import * as path from "node:path";
 import type { VersionUpdate } from "../modes/view-model/prompt/welcome";
 import {
@@ -180,6 +181,7 @@ export function shouldStartWorker(last: AutoUpdateState | undefined, target: str
  * Resolves when the worker ends or nothing needs doing; never throws.
  */
 export async function runAutoUpdate(check: Promise<string | undefined>, sinks: AutoUpdateSinks): Promise<void> {
+	if (!AUTOMATIC_UPDATES_ENABLED) return;
 	try {
 		if (!(await canSelfUpdate())) {
 			const version = await check;
@@ -297,6 +299,7 @@ async function settle(outcome: UpdateOutcome): Promise<StateUpdate> {
  * the outcome. Exits at once when another worker holds the status lock.
  */
 export async function runAutoUpdateWorker(): Promise<never> {
+	if (!AUTOMATIC_UPDATES_ENABLED) process.exit(1);
 	const file = statePath();
 	await fs.mkdir(path.dirname(file), { recursive: true });
 	const lock = tryAcquireFileLock(file);

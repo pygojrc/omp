@@ -991,6 +991,7 @@ export function providerFileCachePath(settings: Settings, projectDir: string): s
 
 /** Resolve configured URL destinations without constructing their runtimes. */
 export function resolveBlobBrokerConfigs(settings: Settings, projectDir: string): BlobBrokerWorkerConfig[] {
+	settings = settings.grantAuthority();
 	const blobsDir = getBlobsDir(settings.getAgentDir());
 	const projectHash = Bun.hash.wyhash(path.resolve(projectDir)).toString(16);
 	const savingsPath = blobBrokerSavingsJournalPath(settings, projectDir);
@@ -1045,6 +1046,7 @@ export function createImageUrlServiceFromSettings(
 	projectDir: string,
 	resolveCredential: ProviderFileCredentialResolver,
 ): ImageUrlService | undefined {
+	settings = settings.grantAuthority();
 	if (!cfgImagesUrlsEnabled.get(settings)) return undefined;
 	const configs = resolveBlobBrokerConfigs(settings, projectDir);
 	let providerFilePosition: number | undefined;

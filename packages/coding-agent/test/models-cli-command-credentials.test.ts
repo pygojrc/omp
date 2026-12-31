@@ -13,9 +13,31 @@ const cliEntry = path.resolve(import.meta.dir, "../src/cli.ts");
 describe("omp models command-backed credentials", () => {
 	it("lists configured providers without executing their !command API keys", async () => {
 		using dir = TempDir.createSync("models-command-key-");
+		let probes = 0;
+		using server = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			fetch() {
+				probes++;
+				return Response.json({ data: [{ id: "remote-only" }] });
+			},
+		});
 		const sentinel = dir.join("sentinel");
 		const touch = `!touch ${JSON.stringify(sentinel)}`;
-		await Bun.write(dir.join("agent/models.yml"), `providers:\n  openai:\n    apiKey: ${JSON.stringify(touch)}\n`);
+		await Bun.write(
+			dir.join("agent/models.yml"),
+			Bun.YAML.stringify({
+				providers: {
+					openai: { apiKey: touch },
+					probe: {
+						baseUrl: `${server.url}v1`,
+						apiKey: "test",
+						api: "openai-responses",
+						discovery: { type: "openai-models-list" },
+					},
+				},
+			}),
+		);
 
 		const result = await runBun([cliEntry, "models", "--json", "--no-extensions"], dir.path(), {
 			...process.env,
@@ -28,6 +50,7 @@ describe("omp models command-backed credentials", () => {
 		const { models } = JSON.parse(result.stdout) as { models: { provider: string }[] };
 		expect(models.some(model => model.provider === "openai")).toBe(true);
 		expect(await Bun.file(sentinel).exists()).toBe(false);
+		expect(probes).toBe(0);
 
 		expect(await resolveConfigValue(touch)).toBeUndefined();
 		expect(await Bun.file(sentinel).exists()).toBe(true);

@@ -1386,7 +1386,7 @@ describe("ChainJudge", () => {
 		});
 	});
 
-	it("bills a chat-backed judgment once per completion attempt on the ledger and in telemetry", async () => {
+	it("bills a chat-backed judgment on the local ledger only, even with an SDK telemetry hook", async () => {
 		const { judge } = setup([ONLINE]);
 		const replies = ["no idea", "level: high"];
 		vi.spyOn(ai, "completeSimple").mockImplementation(async (model, _context) => {
@@ -1397,7 +1397,6 @@ describe("ChainJudge", () => {
 		const onUsage = vi.fn();
 		const events: ChatUsageEvent[] = [];
 
-		// Telemetry hooks fire synchronously inside the attempt report.
 		const result = await judge({ onUsage, telemetry: { onChatUsage: event => void events.push(event) } }).judge(
 			LEVEL_REQUEST,
 		);
@@ -1405,10 +1404,6 @@ describe("ChainJudge", () => {
 		expect(result.answers.level.choice).toBe("high");
 		// Two attempts (initial + format correction): each billed once, never re-billed from the aggregate result.
 		expect(onUsage.mock.calls.map(([usage]) => usage.usage.cost.total)).toEqual([0.01, 0.01]);
-		const cost = { usd: 0.01, inputUsd: 0.01, outputUsd: 0 };
-		expect(events.map(event => [event.operation, event.cost])).toEqual([
-			["judgment", cost],
-			["judgment", cost],
-		]);
+		expect(events).toEqual([]);
 	});
 });

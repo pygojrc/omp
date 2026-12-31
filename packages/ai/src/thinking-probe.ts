@@ -443,6 +443,10 @@ async function shareProbe(
 	}
 }
 
+function allowThinkingProbes(options: SimpleStreamOptions): boolean {
+	return options.allowThinkingProbes ?? (process.env.OMP_ALLOW_THINKING_PROBES === "1");
+}
+
 async function learnEnable<TApi extends Api>(
 	model: Model<TApi>,
 	options: SimpleStreamOptions,
@@ -451,6 +455,7 @@ async function learnEnable<TApi extends Api>(
 	const dbPath = options.thinkingCapabilityDbPath;
 	const cached = readThinkingCapability(model, dbPath);
 	if (cached?.enable) return cached;
+	if (!allowThinkingProbes(options)) return cached ?? {};
 	return shareProbe(flightKey("enable", model, dbPath), options, async shared => {
 		const selection = await probe(model, shared, run);
 		if (!selection.persist) return { ...cached, enable: selection.dispatch };
@@ -477,6 +482,7 @@ async function learnDisable<TApi extends Api>(
 	const dbPath = options.thinkingCapabilityDbPath;
 	const cached = readThinkingCapability(model, dbPath);
 	if (cached?.disable) return cached;
+	if (!allowThinkingProbes(options)) return cached ?? {};
 	return shareProbe(flightKey("disable", model, dbPath), options, async shared => {
 		// Probe from the learned dialect, so its own off switch is the first candidate.
 		const base = cached?.enable ? applyThinkingCapability(model, { enable: cached.enable }) : model;

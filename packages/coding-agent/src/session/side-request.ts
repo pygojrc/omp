@@ -18,7 +18,7 @@ import {
 import { markPerCallContextMessage } from "@oh-my-pi/pi-ai/utils/block-symbols";
 import { cfgOffline } from "../config/auxiliary-model-policy";
 import type { ModelRegistry } from "../config/model-registry";
-import { resolveRoleChain } from "../config/model-resolver";
+import { resolveRoleChain, trustedRoleChain } from "../config/model-resolver";
 import { providerRoleCandidatePool, roleCandidatePool } from "../config/model-roles";
 import type { Settings } from "../config/settings";
 import type { CostGateApi } from "./cost-gate";
@@ -35,6 +35,7 @@ export interface SideRequestOptions {
 	costGate?: () => CostGateApi | undefined;
 	/** Provider of the session's active model; offline mode (`models.offline`) sends requests only there. */
 	getSessionProvider?: () => string | undefined;
+	getSessionModel?: () => Model | undefined;
 	/**
 	 * The session's side-request option preparation (`AgentSession.prepareSimpleStreamOptions`): applies
 	 * the session's provider metadata, `providers.maxInFlightRequests` and stream hooks, since side requests
@@ -114,7 +115,9 @@ export async function completeSideRequest(
 		const provider = options.getSessionProvider?.();
 		if (provider) pool = providerRoleCandidatePool(request.role, settings, modelRegistry, provider);
 	}
-	const chain = resolveRoleChain(request.role, settings, pool);
+	const chain = options.getSessionModel
+		? trustedRoleChain(request.role, settings, pool, options.getSessionModel())
+		: resolveRoleChain(request.role, settings, pool);
 	const candidates = request.localBoundary && chain[0]?.model.api === "local-inference" ? chain.slice(0, 1) : chain;
 	const capped = request.avoidCappedProviders ? cfgProvidersMaxInFlightRequests.get(settings) : undefined;
 	for (const { model } of candidates) {

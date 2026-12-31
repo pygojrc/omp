@@ -15,12 +15,12 @@
  *   mechanical {@link SpeakableStream} cleanup — speech never blocks on the
  *   model.
  */
-import { type AssistantMessage, completeSimple, retryTransientCompletion } from "@oh-my-pi/pi-ai";
+import { type AssistantMessage, type Model, completeSimple, retryTransientCompletion } from "@oh-my-pi/pi-ai";
 import { logger, prompt } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
 import type { ModelRegistry } from "../config/model-registry";
 import { roleCandidatePool } from "../config/model-roles";
-import { getModelMatchPreferences, resolveModelRoleValue } from "../config/model-resolver";
+import { trustedRoleChain } from "../config/model-resolver";
 import type { Settings } from "../config/settings";
 import speechRewritePrompt from "../prompts/system/speech-rewrite.md" with { type: "text" };
 import { journalCompletion, type ModelUsageLedger } from "../session/model-usage-journal";
@@ -43,7 +43,7 @@ export interface SpeechEnhancerDeps {
 	registry: ModelRegistry;
 	sessionId: string;
 	metadataResolver?: (provider: string) => Record<string, unknown> | undefined;
-	getSessionProvider?: () => string | undefined;
+	getSessionModel?: () => Model | undefined;
 	/** The session being spoken; each rewrite request is journaled there as `speech-rewrite`. */
 	usageLedger?: Partial<ModelUsageLedger>;
 }
@@ -80,14 +80,11 @@ export class SpeechEnhancer {
 			// through tiny's alias to the smol priority chain — unlike bare role
 			// lookup, this resolves even with no roles configured.
 			const pool = roleCandidatePool("tiny", settings, registry);
-			const eligible = cfgOffline.get(settings)
-				? pool.filter(candidate => candidate.provider === this.#deps.getSessionProvider?.())
-				: pool;
-			const model = resolveModelRoleValue("@tiny", eligible, {
-				settings,
-				matchPreferences: getModelMatchPreferences(settings),
-			}).model;
-			if (!model || (cfgOffline.get(settings) && model.provider !== this.#deps.getSessionProvider?.())) return null;
+			const active = this.#deps.getSessionModel?.();
+			const model = trustedRoleChain("tiny", settings, pool, active).find(
+				candidate => !cfgOffline.get(settings) || candidate.model.provider === active?.provider,
+			)?.model;
+			if (!model) return null;
 			const apiKey = await registry.getApiKey(model, sessionId);
 			if (!apiKey) return null;
 			// Resolve metadata after getApiKey so the session-sticky credential is recorded first.
@@ -96,7 +93,7 @@ export class SpeechEnhancer {
 			const journal = journalCompletion(this.#deps.usageLedger, { purpose: "speech-rewrite", role: "tiny" });
 			const response = await retryTransientCompletion(
 				async () => {
-					if (cfgOffline.get(settings) && model.provider !== this.#deps.getSessionProvider?.()) {
+					if (active !== this.#deps.getSessionModel?.()) {
 						throw new Error("Speech rewrite provider no longer matches the active session provider.");
 					}
 					const timeout = AbortSignal.timeout(REWRITE_TIMEOUT_MS);

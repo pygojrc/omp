@@ -19,7 +19,7 @@ import { $env, isTerminalHeadless, isWsl, logger, prompt } from "@oh-my-pi/pi-ut
 import { cfgOffline } from "../config/auxiliary-model-policy";
 import type { ModelRegistry } from "../config/model-registry";
 import { roleCandidatePool } from "../config/model-roles";
-import { formatModelStringWithRouting } from "../config/model-resolver";
+import { formatModelStringWithRouting, sameModelDestination, trustedRoleChain } from "../config/model-resolver";
 import { collectOnlineTinyCandidates, expandOnlineTinyModelFallbacks } from "../tiny/online-candidates";
 import type { Settings } from "../config/settings";
 import titleMarkerInstruction from "../prompts/system/title-marker-instruction.md" with { type: "text" };
@@ -205,7 +205,16 @@ function getTitleModels(registry: ModelRegistry, settings: Settings, currentMode
 			models.push(model);
 		}
 	}
-	return offline ? models.filter(model => model.provider === currentModel?.provider) : models;
+	if (!currentModel) return models;
+	const granted = offline
+		? []
+		: ["tiny", "commit", "smol"].flatMap(role => trustedRoleChain(role, settings, availableModels, currentModel));
+	const allowed = models.filter(model =>
+		offline
+			? model.provider === currentModel.provider
+			: sameModelDestination(currentModel, model) || granted.some(entry => entry.model === model),
+	);
+	return allowed.length ? allowed : [currentModel];
 }
 
 /**

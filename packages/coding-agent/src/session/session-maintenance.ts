@@ -91,6 +91,7 @@ import * as snapcompact from "@oh-my-pi/snapcompact";
 import * as fs from "node:fs/promises";
 import { writeArtifact } from "./artifacts";
 import { cfgOffline } from "../config/auxiliary-model-policy";
+import { trustedRoleChain, sameModelDestination } from "../config/model-resolver";
 import type { PromptCacheStatus } from "../modes/view-model/status-line/host";
 import type { ModelRegistry } from "../config/model-registry";
 import { CHAT_MODEL_ROLE_IDS } from "../config/model-roles";
@@ -5111,9 +5112,20 @@ export class SessionMaintenance {
 		const seen = new Set<string>();
 		const activeProvider = this.#model?.provider;
 		const offline = cfgOffline.get(settings);
+		let grants: Set<Model> | undefined;
+		const allowed = (model: Model): boolean => {
+			if (sameModelDestination(this.#model, model)) return true;
+			if (offline) return false;
+			grants ??= new Set(
+				CHAT_MODEL_ROLE_IDS.flatMap(role =>
+					trustedRoleChain(role, settings, availableModels, this.#model).map(entry => entry.model),
+				),
+			);
+			return grants.has(model);
+		};
 		// Offline mode keeps auxiliary requests on the active provider.
 		const offlineBlocked = (model: Model): boolean =>
-			offline && (!activeProvider || model.provider !== activeProvider);
+			(offline && (!activeProvider || model.provider !== activeProvider)) || !allowed(model);
 
 		const addCandidate = (model: Model | undefined): void => {
 			if (!model || offlineBlocked(model)) return;

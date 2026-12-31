@@ -111,7 +111,18 @@ export async function buildExportViewer(options: ExportViewerBuildOptions = {}):
 
 	await fs.mkdir(outDir, { recursive: true });
 	await Bun.write(path.join(outDir, metadata.file), bytes);
-	await Bun.write(metadataPath, `${JSON.stringify(metadata, null, "\t")}\n`);
+	const dependencies = await Bun.build({
+		entrypoints: [path.join(collabDir, "src/export-offline-deps.ts")],
+		target: "browser",
+		format: "iife",
+		minify: true,
+	});
+	if (!dependencies.success) throw new AggregateError(dependencies.logs, "Offline viewer dependencies failed");
+	const inline = `${await dependencies.outputs[0]!.text()}\n;${source}`.replace(
+		/<\/script/gi,
+		match => `<\\/${match.slice(2)}`,
+	);
+	await Bun.write(metadataPath, JSON.stringify({ ...metadata, inline }));
 	// Only discard our obsolete content-addressed files, never other build outputs.
 	for (const entry of await fs.readdir(outDir, { withFileTypes: true })) {
 		if (entry.isFile() && /^export-viewer-[a-f0-9]{64}\.js$/.test(entry.name) && entry.name !== metadata.file) {

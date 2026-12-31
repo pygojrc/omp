@@ -170,7 +170,7 @@ describe("image requests by catalog model", () => {
 		expect(requests.map(req => req.url)).toEqual(["https://openrouter.example/v1/images"]);
 	});
 
-	it("reaches Stencil's image model by default, after any other image provider", async () => {
+	it("keeps image input on the active provider even when a higher-priority provider is available", async () => {
 		// Cloud runs no hosted image tool, so a Stencil GPT session must not carry the request itself.
 		const session = catalogModel("stencil", "openai/gpt-6.3-astra", "openai-responses", "chat");
 		const stencil = [
@@ -184,7 +184,8 @@ describe("image requests by catalog model", () => {
 
 		const flux = catalogModel("deepinfra", "black-forest-labs/FLUX-2-pro", "openai-images");
 		const both = imageClient({ models: [...stencil, flux], activeModel: session });
-		expect((await both.run()).details?.provider).toBe("deepinfra");
+		expect((await both.run()).details?.provider).toBe("stencil");
+		expect(both.requests.map(req => req.url)).toEqual(["https://stencil.example/v1/images/generations"]);
 	});
 
 	it("runs a fal model on the omp pass by selector and by role, never by default", async () => {
@@ -196,7 +197,15 @@ describe("image requests by catalog model", () => {
 				sent.push([String(input), JSON.parse(String(init?.body)).model]);
 				return imageResponse();
 			};
-			await generate(createContext({ models: [fal, curated], settings, fetch }), params);
+			await generate(
+				createContext({
+					models: [fal, curated],
+					activeModel: catalogModel("stencil", "chat", "openai-responses", "chat"),
+					settings,
+					fetch,
+				}),
+				params,
+			);
 			return sent;
 		};
 		const url = "https://stencil.example/v1/images/generations";

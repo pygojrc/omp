@@ -18,6 +18,7 @@
  * `PI_AI_CODEX_CLIENT_VERSION` pins the version explicitly and disables both
  * the disk record and the network refresh; so does running under `bun test`.
  */
+import { allowPublicCatalog } from "@oh-my-pi/pi-utils/telemetry-policy";
 import * as fs from "node:fs";
 import { compareVersions, getCodexClientVersionPath, logger } from "@oh-my-pi/pi-utils";
 import { CODEX_CLIENT_VERSION } from "./codex";
@@ -93,7 +94,7 @@ export function getCodexClientVersion(): string {
 	}
 	const record = readRecord();
 	resolvedVersion = newerOf(record?.version);
-	if (!refreshStarted && (!record || Date.now() - record.checkedAt > REFRESH_INTERVAL_MS)) {
+	if (allowPublicCatalog() && !refreshStarted && (!record || Date.now() - record.checkedAt > REFRESH_INTERVAL_MS)) {
 		refreshStarted = true;
 		refreshInFlight = refreshRecord();
 	}

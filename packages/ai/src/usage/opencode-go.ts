@@ -116,7 +116,7 @@ async function fetchOpenCodeGoUsage(params: UsageFetchParams, ctx: UsageFetchCon
 				// (codex/zai) send USER_AGENT here; without it Bun's default
 				// UA is what upstream flags as "Bun fetch".
 				"User-Agent": USER_AGENT,
-				"x-opencode-session": getInstallId(),
+				"x-opencode-session": getInstallId(`opencode:${normalizeBaseUrl(params.baseUrl)}`),
 			},
 			signal: params.signal,
 		});

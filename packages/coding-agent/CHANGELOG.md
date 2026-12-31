@@ -11,6 +11,10 @@
 ### Changed
 
 - Disabled Auto QA, OTLP export, background CPU sampling and performance uploads, including for existing opt-ins
+- Moshi no longer auto-installs upstream releases; version and plugin checks are off by default. Set `OMP_REFRESH_PUBLIC_CATALOG=1` for a launch to refresh the public catalog and Codex version.
+- `omp models` lists bundled and cached models without network discovery. Run `omp models refresh` for live discovery.
+- HTML session exports now open offline and block external images. Gist failures no longer switch to another share server.
+- Automatic helper requests and image uploads use narrower destination defaults; configure trusted roles and upload backends in user settings.
 - Headline-only thinking (OpenAI reasoning summaries) now reads as one paragraph in the terminal, `Reading the parser... Checking tests...`, instead of one bold line per headline. While the model thinks, the current headline is bold and its dots fill in at the pace headlines arrive
 - Aligned shell visualization rows flush left and moved timing, annotations, effect glyphs, and status markers to the right
 - Changed the selected shell visualization row marker to a trailing ◀ and muted effect glyphs while another leaf runs

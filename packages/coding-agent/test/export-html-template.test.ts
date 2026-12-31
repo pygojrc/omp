@@ -6,7 +6,6 @@ import { VERSION } from "@oh-my-pi/pi-utils";
 import { parseHTML } from "@oh-my-pi/pi-utils/dom";
 import type { BunPlugin } from "bun";
 import { getTemplate } from "../src/export/html/index";
-import viewerAsset from "../src/export/html/viewer.generated.json" with { type: "json" };
 
 const bundleDistUrl = new URL("../scripts/bundle-dist.ts", import.meta.url).href;
 const probePath = path.resolve(import.meta.dir, "fixtures", "html-export-template-probe.ts");
@@ -88,63 +87,24 @@ afterAll(async () => {
 });
 
 describe("HTML export template", () => {
-	test("source exports inline the viewer but load both shared libraries", async () => {
+	test("source and packaged exports require no remote scripts and block external transcript images", async () => {
 		const html = getTemplate();
 		const { document } = parseHTML(html);
-		const scripts = document.querySelectorAll("script[src]");
-		expect(scripts).toHaveLength(2);
-		expect(scripts[0]!.getAttribute("src")).toStartWith("https://stencil.so/assets/omp/marked.");
-		expect(scripts[1]!.getAttribute("src")).toStartWith("https://stencil.so/assets/omp/highlight.");
-		expect(html).toBe(await runProbe([process.execPath, probePath]));
+		expect(document.querySelectorAll("script[src]")).toHaveLength(0);
+		const policy = document.querySelector("meta[http-equiv]")?.getAttribute("content");
+		expect(policy).toContain("default-src 'none'");
+		expect(policy).toContain("img-src data: blob:;");
+		expect(await runProbe([process.execPath, probePath])).toBe(html);
+		expect(await runProbe([process.execPath, bundlePath])).toBe(html);
 	});
 
-	test("source exports explain how to generate a missing development viewer", async () => {
-		const checkoutDir = path.join(tempRoot, "checkout", "packages", "coding-agent", "src", "export", "html");
-		await Bun.write(path.join(checkoutDir, "shell.html"), "checkout marker");
-		const { stderr, exitCode } = await spawn([process.execPath, await bundleProbe(checkoutDir)]);
-		expect(exitCode).not.toBe(0);
-		// Bun also prints the throwing source line, so read only the reported error.
-		const reported = stderr.split("\n").find(line => line.startsWith("error: Development export viewer not found:"));
-		expect(reported).toContain(
-			path.join(tempRoot, "checkout", "packages", "coding-agent", "export-assets", viewerAsset.file),
-		);
-		expect(reported).toContain("Run bun gen:export-viewer");
-		expect(reported).toContain("packages/collab-web/scripts/build-export-viewer.ts");
-	});
-
-	test("packaged exports load the version-pinned viewer after both integrity-checked shared libraries", async () => {
-		const html = await runProbe([process.execPath, bundlePath]);
-		const { document } = parseHTML(html);
-		const scripts = document.querySelectorAll("script[src]");
-		expect(Buffer.byteLength(html)).toBeLessThan(3072);
-		expect(scripts).toHaveLength(3);
-		for (const [index, name] of ["marked", "highlight"].entries()) {
-			const script = scripts[index]!;
-			const url = new URL(script.getAttribute("src")!);
-			expect(url.origin).toBe("https://stencil.so");
-			const match = new RegExp(`^/assets/omp/${name}\\.([a-f0-9]{8})\\.js$`).exec(url.pathname);
-			expect(match).not.toBeNull();
-			const integrity = script.getAttribute("integrity");
-			expect(integrity).toMatch(/^sha256-[A-Za-z0-9+/]{43}=$/);
-			expect(Buffer.from(integrity!.slice("sha256-".length), "base64").toHex()).toStartWith(match![1]!);
-		}
-		expect(scripts[2]!.getAttribute("src")).toBe(
-			`https://build.stencil.so/web/omp/${encodeURIComponent(VERSION)}/${viewerAsset.file}`,
-		);
-		expect(scripts[2]!.getAttribute("integrity")).toBe(viewerAsset.integrity);
-		for (const script of scripts) {
-			expect(script.getAttribute("crossorigin")).toBe("anonymous");
-			expect(script.hasAttribute("defer")).toBe(true);
-		}
-	});
-
-	test("npm-style bundle and compiled binary export identical hosted HTML from an unrelated directory", async () => {
+	test("npm-style bundle and compiled binary export identical offline HTML from an unrelated directory", async () => {
 		const expected = await runProbe([process.execPath, bundlePath]);
 		expect(await runProbe([compiledPath])).toBe(expected);
 		expect(await fs.readdir(bundleDir)).toEqual([path.basename(bundlePath)]);
 	});
 
-	test("npm packages keep the tiny loader and metadata but omit hosted viewer source assets", async () => {
+	test("npm packages keep the inline viewer but omit hosted viewer source assets", async () => {
 		const productionDir = path.join(tempRoot, "production-bundle");
 		const staleAsset = path.join(productionDir, "template-stale.css");
 		await Bun.write(staleAsset, "obsolete viewer sidecar");

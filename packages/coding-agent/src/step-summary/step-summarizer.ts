@@ -108,6 +108,7 @@ export async function requestStepSummary(
 				costGate: () => owner.costGate,
 				// Offline mode keeps side requests on the session's provider, like the session's own stream.
 				getSessionProvider: () => owner.model?.provider,
+				getSessionModel: () => owner.model,
 				prepareStreamOptions: (options, provider) => owner.prepareSimpleStreamOptions(options, provider),
 				// Only the reply is journaled: the digest is never stored.
 				onUsage: reply => journal?.(reply),

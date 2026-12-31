@@ -1,3 +1,4 @@
+import { allowPublicCatalog } from "@oh-my-pi/pi-utils/telemetry-policy";
 import { USER_AGENT, getInstallId, untilAborted } from "@oh-my-pi/pi-utils";
 import * as logger from "@oh-my-pi/pi-utils/logger";
 import { toClinePassPublicModelId } from "../cline-pass-model-id";
@@ -186,7 +187,7 @@ function fetchRevalidatedWellKnownModels(fetchImpl?: FetchImpl, signal?: AbortSi
 	if (!session.inflight) {
 		session.inflight = withOpenAICompatibleDiscoveryTimeout(
 			DEFAULT_OPENAI_COMPATIBLE_DISCOVERY_TIMEOUT_MS,
-			transportSignal => fetchCatalogPayload(fetchImpl ?? discoveryFetch(), session, transportSignal),
+			transportSignal => fetchCatalogPayload(fetchImpl, session, transportSignal),
 		).finally(() => {
 			session.inflight = null;
 		});
@@ -206,10 +207,18 @@ function fetchRevalidatedWellKnownModelsWithTimeout(
  * earlier session kept; downloads the catalog when neither is current.
  */
 async function fetchCatalogPayload(
-	fetchImpl: FetchImpl,
+	fetchImpl: FetchImpl | undefined,
 	session: CatalogSession,
 	signal?: AbortSignal,
 ): Promise<unknown> {
+	// Only a caller-supplied catalog transport or an explicit refresh can go online.
+	if (!fetchImpl && !allowPublicCatalog()) {
+		if (session.hasPayload) return session.payload;
+		const cached = await readCatalogCopy();
+		if (!cached) throw new Error("Public catalog refresh requires OMP_REFRESH_PUBLIC_CATALOG=1");
+		return keepCatalog(session, await decodeCatalog(cached.body), cached.etag);
+	}
+	fetchImpl ??= discoveryFetch();
 	if (session.hasPayload) {
 		const response = await requestCatalog(fetchImpl, { etag: session.etag, signal });
 		return response.status === 304 ? session.payload : acceptCatalog(session, response);
@@ -694,7 +703,7 @@ export interface ProviderConfig {
 }
 
 function catalogFetchOf(config: ProviderConfig | undefined): FetchImpl | undefined {
-	return config?.catalogFetch ?? config?.fetch;
+	return config && "catalogFetch" in config ? config.catalogFetch : config?.fetch;
 }
 type SimpleProviderConfig = ProviderConfig & { headers?: SimpleProviderDiscoveryHeaders };
 
@@ -2371,7 +2380,7 @@ function openCodeModelManagerOptions(
 					baseUrl: discoveryBaseUrl,
 					apiKey,
 					// The gateway requires a stable `x-opencode-session` for attribution.
-					headers: { "User-Agent": USER_AGENT, "x-opencode-session": getInstallId() },
+					headers: { "User-Agent": USER_AGENT, "x-opencode-session": getInstallId(`opencode:${discoveryBaseUrl}`) },
 					mapModel: (entry, defaults) => {
 						const reference = references.get(defaults.id);
 						const name = toModelName(entry.name, reference?.name ?? defaults.name);

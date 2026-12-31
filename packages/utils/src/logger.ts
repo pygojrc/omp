@@ -104,7 +104,12 @@ function forwardRecord(
 	context: Record<string, unknown> | undefined,
 ): void {
 	try {
-		forwarder.emit({ level, message, context: forwardableContext(context), timestamp: new Date() });
+		forwarder.emit({
+			level,
+			message: redactLogText(message),
+			context: forwardableContext(context),
+			timestamp: new Date(),
+		});
 	} catch {
 		// Forwarding is as best-effort as local writes.
 	}
@@ -129,9 +134,7 @@ function forwardableContext(context: Record<string, unknown> | undefined): Recor
 	}
 	if (merged === undefined) return undefined;
 	try {
-		const parsed: unknown = JSON.parse(
-			mayContainError(merged) ? JSON.stringify(merged, jsonReplacer) : JSON.stringify(merged),
-		);
+		const parsed: unknown = JSON.parse(JSON.stringify(merged, jsonReplacer));
 		return isRecord(parsed) ? parsed : undefined;
 	} catch {
 		return undefined;
@@ -146,20 +149,36 @@ export function registerLogSink(sink: LogSink): () => void {
 	};
 }
 
-function emitToSinks(level: LogLevel, message: string, context: Record<string, unknown> | undefined): void {
-	if (logSinks.size === 0) return;
-	// The enclosing {@link withContext} fields reach sinks as they reach the file;
-	// call-site fields win, and a record outside any context keeps its own object.
-	const scoped = logContextStorage.getStore();
-	let merged = context;
-	if (scoped) {
-		try {
-			merged = { ...scoped, ...context };
-		} catch {
-			// A throwing getter must not turn a log call into a failure; sinks get the call's own fields.
+/** Keep the sink's original context (including cycles and bigint) unless a field needs redaction. */
+function needsRedaction(context: Record<string, unknown>): boolean {
+	const stack: object[] = [context];
+	const seen = new Set<object>();
+	while (stack.length) {
+		const current = stack.pop()!;
+		if (seen.has(current)) continue;
+		seen.add(current);
+		if (current instanceof Error || "toJSON" in current) return true;
+		for (const key of Object.keys(current)) {
+			if (PRIVATE_FIELD.test(key)) return true;
+			const field = Object.getOwnPropertyDescriptor(current, key);
+			if (!field || field.get) return true;
+			const value: unknown = field.value;
+			if (typeof value === "string" && redactLogText(value) !== value) return true;
+			if (value && typeof value === "object") stack.push(value);
 		}
 	}
-	dispatchToSinks({ level, message, context: merged, timestamp: new Date() });
+	return false;
+}
+
+function emitToSinks(level: LogLevel, message: string, context: Record<string, unknown> | undefined): void {
+	if (logSinks.size === 0) return;
+	dispatchToSinks({
+		level,
+		message: redactLogText(message),
+		context:
+			logContextStorage.getStore() || (context && needsRedaction(context)) ? forwardableContext(context) : context,
+		timestamp: new Date(),
+	});
 }
 
 function dispatchToSinks(event: LogEvent): void {
@@ -300,13 +319,23 @@ function ensureDir(dir: string): string {
 	return dir;
 }
 
-/**
- * JSON.stringify replacer that unwraps {@link Error} instances. Error's own
- * properties are non-enumerable, so a plain `JSON.stringify(err)` produces
- * `"{}"`. Without this, a context like `{ err }` lost every useful field and
- * forensic logs showed only an opaque empty object.
- */
-function jsonReplacer(_key: string, value: unknown): unknown {
+const PRIVATE_FIELD =
+	/^(?:(?:proxy[-_])?authorization|(?:set[-_])?cookie|(?:x[-_])?api[-_]?key|(?:access|refresh|id|auth|bearer)?[-_]?token|password|secret|client[-_]?secret|env(?:ironment)?|(?:request|response)?[-_]?body|(?:system)?prompt|messages|headers)$/i;
+
+function redactLogText(text: string): string {
+	return text
+		.replace(/(https?:\/\/)[^\s/@]+@/gi, "$1[redacted]@")
+		.replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/gi, "$1?[redacted]")
+		.replace(/\b(?:bearer|basic)\s+[\w.+/=-]+/gi, "[redacted]")
+		.replace(
+			/\b((?:set-)?cookie|authorization|(?:x-)?api[-_]?key|(?:access|refresh)[-_]?token|password)\s*[:=]\s*[^\r\n]+/gi,
+			"$1=[redacted]",
+		);
+}
+
+function jsonReplacer(key: string, value: unknown): unknown {
+	if (PRIVATE_FIELD.test(key)) return "[redacted]";
+	if (typeof value === "string") return redactLogText(value);
 	return value instanceof Error ? errorToRecord(value) : value;
 }
 
@@ -322,30 +351,6 @@ function errorToRecord(value: Error): Record<string, unknown> {
 	for (const k in errAsRecord) out[k] = errAsRecord[k];
 	if (value.cause !== undefined) out.cause = value.cause;
 	return out;
-}
-
-// Values visited by the Error pre-scan before falling back to the replacer.
-const ERROR_SCAN_BUDGET = 128;
-
-/**
- * Whether `value` may contain an {@link Error} that {@link jsonReplacer} must
- * unwrap. Walks what `JSON.stringify` serializes (arrays and own enumerable
- * keys); objects with a `toJSON` other than `Date` may return an Error, and an
- * exhausted budget answers true.
- */
-function mayContainError(root: unknown): boolean {
-	const stack: unknown[] = [root];
-	let budget = ERROR_SCAN_BUDGET;
-	while (stack.length > 0) {
-		const value = stack.pop();
-		if (value === null || typeof value !== "object") continue;
-		if (value instanceof Error) return true;
-		if (--budget < 0) return true;
-		if (value instanceof Date) continue;
-		if ("toJSON" in value && typeof value.toJSON === "function") return true;
-		for (const child of Object.values(value)) stack.push(child);
-	}
-	return false;
 }
 
 function padTimestampPart(value: number, width = 2): string {
@@ -420,7 +425,7 @@ function formatLogRecord(
 		if (metadata.stack) entry.stack = metadata.stack;
 		if (metadata.cause) entry.cause = metadata.cause;
 	}
-	return mayContainError(entry) ? JSON.stringify(entry, jsonReplacer) : JSON.stringify(entry);
+	return JSON.stringify(entry, jsonReplacer);
 }
 
 /** Longest a buffered file record waits before it is written. */

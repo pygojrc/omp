@@ -634,10 +634,10 @@ export class CommandController {
 		// server; the key rides in the link fragment and never leaves the client.
 		try {
 			const result = await shareSession(session.sessionManager, {
-				serverUrl: cfgShareServerUrl.get(session.settings),
-				store: cfgShareStore.get(session.settings),
+				serverUrl: cfgShareServerUrl.get(session.settings.grantAuthority()),
+				store: cfgShareStore.get(session.settings.grantAuthority()),
 				state: session.state,
-				obfuscator: cfgShareRedactSecrets.get(session.settings) ? session.obfuscator : undefined,
+				obfuscator: cfgShareRedactSecrets.get(session.settings.grantAuthority()) ? session.obfuscator : undefined,
 			});
 			if (loader.signal.aborted) return;
 			restoreEditor();

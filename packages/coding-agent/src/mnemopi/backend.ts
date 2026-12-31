@@ -7,6 +7,7 @@ import type * as MnemopiDiagnoseNs from "@oh-my-pi/pi-mnemopi/diagnose";
 import type { DiagnosticSummary } from "@oh-my-pi/pi-mnemopi/diagnose";
 import { logger, withLoopPhase } from "@oh-my-pi/pi-utils";
 import { cfgOffline } from "../config/auxiliary-model-policy";
+import { trustedRoleChain } from "../config/model-resolver";
 import type { ModelRegistry } from "../config/model-registry";
 import { roleCandidatePool } from "../config/model-roles";
 import { resolveRoleChain } from "../config/model-resolver";
@@ -574,7 +575,7 @@ async function resolveMnemopiProviderOptions(
 	try {
 		const resolveCandidates = () => {
 			const pool = roleCandidatePool("memory", settings, modelRegistry);
-			if (!cfgOffline.get(settings)) return resolveRoleChain("memory", settings, pool);
+			if (!cfgOffline.get(settings)) return trustedRoleChain("memory", settings, pool, session.model);
 			const provider = session.model?.provider;
 			return provider
 				? resolveRoleChain(

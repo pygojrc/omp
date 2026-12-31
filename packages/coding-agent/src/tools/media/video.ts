@@ -27,7 +27,7 @@ import { formatBytes, isRecord } from "@oh-my-pi/pi-utils";
 import { assertNotHeldOpen } from "@oh-my-pi/pi-utils/held-file";
 import { cfgOffline } from "../../config/auxiliary-model-policy";
 import type { ModelRegistry } from "../../config/model-registry";
-import { resolveModelRoleValue } from "../../config/model-resolver";
+import { resolveModelRoleValue, sameModelDestination } from "../../config/model-resolver";
 import { settings as globalSettings, type Settings } from "../../config/settings";
 import { MediaClient, type MediaJob } from "../../stencil/media-client";
 import { generatedMediaExtension, MEDIA_SNIFF_BYTES, mediaInputMime } from "../../utils/media-mime";
@@ -637,10 +637,15 @@ function resolveOpenRouterVideoModel(
 			);
 		}
 	} else {
-		const configured = settingsInstance.getModelRole("video")?.trim();
+		const configured = settingsInstance.grantAuthority().getModelRole("video")?.trim();
 		if (configured) model = resolveModelRoleValue(configured, pool, { settings: settingsInstance }).model;
-		if (!model) model = pool.find(entry => entry.id === DEFAULT_OPENROUTER_VIDEO_MODEL);
-		if (!model) model = pool.find(entry => registry.hasConfiguredAuth(entry)) ?? pool[0];
+		if (!model) {
+			const defaults = ctx.model ? pool.filter(entry => sameModelDestination(ctx.model, entry)) : pool;
+			model =
+				defaults.find(entry => entry.id === DEFAULT_OPENROUTER_VIDEO_MODEL) ??
+				defaults.find(entry => registry.hasConfiguredAuth(entry)) ??
+				defaults[0];
+		}
 	}
 	if (!model) throw new ToolError("No OpenRouter video model could be resolved.");
 	if (!registry.hasConfiguredAuth(model)) {
@@ -2500,7 +2505,7 @@ export async function runMediaVideoAction(
 			provider = "openrouter";
 			modelId = explicitModel;
 		}
-	} else if (stencilAvailable) {
+	} else if (stencilAvailable && (!ctx.model || ctx.model.provider === STENCIL_PROVIDER)) {
 		provider = "stencil";
 		modelId = routeStencilModel(action, params, lipsyncIsImage);
 	} else if (openrouterAvailable) {

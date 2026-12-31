@@ -306,10 +306,10 @@ export const BUILTIN_COLLABORATION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpe
 		handle: async (_command, runtime) => {
 			try {
 				const result = await shareSession(runtime.sessionManager, {
-					serverUrl: cfgShareServerUrl.get(runtime.settings),
-					store: cfgShareStore.get(runtime.settings),
+					serverUrl: cfgShareServerUrl.get(runtime.settings.grantAuthority()),
+					store: cfgShareStore.get(runtime.settings.grantAuthority()),
 					state: runtime.session.state,
-					obfuscator: cfgShareRedactSecrets.get(runtime.settings) ? runtime.session.obfuscator : undefined,
+					obfuscator: cfgShareRedactSecrets.get(runtime.settings.grantAuthority()) ? runtime.session.obfuscator : undefined,
 				});
 				const lines = [`Share URL: ${result.url}`];
 				if (result.gistUrl) lines.push(`Gist: ${result.gistUrl}`);

@@ -1202,6 +1202,7 @@ export async function requestOpenAiRemoteCompaction(
 		Object.assign(
 			headers,
 			createOpenAICodexCompatibilityMetadata({
+				baseUrl: model.baseUrl,
 				sessionId: opts?.sessionId,
 				cacheAffinitySessionId: opts?.cacheAffinitySessionId,
 				providerSessionState: opts?.providerSessionState,

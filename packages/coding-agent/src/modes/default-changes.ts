@@ -16,7 +16,8 @@ import { getSeenDefaultsPath, isEnoent, isRecord, logger } from "@oh-my-pi/pi-ut
 import type { AnySetting, Setting } from "../config/registry";
 import type { Settings } from "../config/settings";
 import { cfgCompactionMethodOrder } from "../session/context-settings";
-import { cfgSteeringTarget } from "./settings";
+import { cfgImagesUrlsBackends } from "../blob-broker/settings";
+import { cfgMarketplaceAutoUpdate, cfgStartupCheckUpdate, cfgSteeringTarget } from "./settings";
 
 /**
  * What the question tells the user, beyond the setting's name and values. Each is a sentence or two
@@ -89,6 +90,34 @@ function changed<T>(
 
 /** Every change, oldest first for each setting. */
 export const DEFAULT_CHANGES: readonly DefaultChange[] = [
+	changed(cfgStartupCheckUpdate, true, {
+		about: "Whether to check for upstream releases at startup.",
+		before: "omp checked the latest version when launched.",
+		now: "No automatic check. You won't see new release notices.",
+		why: "Avoid contacting the release service on startup.",
+	}),
+	changed(
+		cfgMarketplaceAutoUpdate,
+		"notify",
+		{
+			about: "Whether to contact plugin marketplaces at startup.",
+			before: "omp checked installed plugins for new versions.",
+			now: "Check for plugin updates manually.",
+			why: "Keep the installed plugin list local until you check.",
+		},
+		{ audience: "any" },
+	),
+	changed(
+		cfgImagesUrlsBackends,
+		["provider-files", "tailscale", "cloudflared", "litterbox"],
+		{
+			about: "Where to publish images when sending them by URL.",
+			before: "Failed uploads could fall back to tunnels or a public host.",
+			now: "Use provider files or inline data unless you select other hosts.",
+			why: "Keep screenshots off third-party hosts.",
+		},
+		{ audience: "any" },
+	),
 	changed(cfgSteeringTarget, "aside", {
 		about: "What happens to a message you send while omp is working.",
 		before: "omp answers on the side with an extra request and keeps working. Only instructions reach the task.",
