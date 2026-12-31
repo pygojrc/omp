@@ -1047,8 +1047,10 @@ export declare class RunTrace {
    * A null `unitIndices` replaces all units and the script; otherwise
    * retain the script and replace/append just the indexed `snapshot.units`.
    * All remaining `snapshot` fields replace their previous values.
+   * Serialized off the JS thread: a busy run can replace the whole journal
+   * between two polls.
    */
-  snapshotSince(since: number): string
+  snapshotSince(since: number): Promise<string>
   /**
    * Render directly over the borrowed native state; no snapshot or syntax
    * roundtrip.
@@ -4902,6 +4904,12 @@ export interface ProcessTerminateOptions {
   /** Also signal the process group when supported by the platform. */
   group?: boolean
   /**
+   * On Unix, send TERM to this process alone: it forwards the signal and
+   * exits once what it runs is gone. A hard kill still reaches the group and
+   * all descendants.
+   */
+  rootForwardsTerm?: boolean
+  /**
    * Milliseconds to wait after polite termination before hard-killing.
    * Omit to use the default grace period. Pass a negative value to skip the
    * graceful phase and hard-kill immediately.
@@ -5853,6 +5861,11 @@ export interface ShellRunOptions {
   deadline?: ShellDeadline
   /** Abort signal for cancelling the operation. */
   signal?: unknown
+  /**
+   * Unix process shells only. Forward TERM without starting a deadline.
+   * The normal abort signal still bounds cleanup on a subsequent hangup.
+   */
+  termSignal?: AbortSignal
   /**
    * Filesystem for this run and the background jobs it leaves, replacing
    * the session's; later runs see the session's filesystem again.

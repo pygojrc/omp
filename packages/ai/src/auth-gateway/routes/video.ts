@@ -60,6 +60,7 @@ function videoOptions(bootOpts: AuthGatewayRouteOptions, resolved: ResolvedVideo
 		),
 		fetch: bootOpts.fetch,
 		signal: resolved.controller.signal,
+		sessionId: resolved.sessionId,
 	};
 }
 
@@ -141,6 +142,7 @@ export async function handleVideoSubmit(
 			apiKey: buildGatewayApiKeyResolver(bootOpts, model, sessionId, apiKey, controller.signal, "video", peer),
 			fetch: bootOpts.fetch,
 			signal: controller.signal,
+			sessionId,
 		});
 		const gatewayId = videoServer.encodeGatewayJobId({
 			provider: model.provider,
